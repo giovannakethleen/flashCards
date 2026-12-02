@@ -1,0 +1,108 @@
+app-study-plan {
+
+
+  .note-save-status {
+    color: #94a3b8;
+    font-size: 0.64rem;
+  }
+
+  .day-heading {
+    margin-bottom: 1rem;
+  }
+
+  .day-heading h2 {
+    margin: 0;
+    color: #e2e8f0;
+    font-size: 1.05rem;
+    text-transform: capitalize;
+  }
+
+  .day-heading .eyebrow {
+    margin-bottom: 0.25rem;
+  }
+
+  .activity-list {
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .activity-card,
+  .review-card {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+    padding: 0.85rem;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 10px;
+    background: rgba(2, 6, 23, 0.28);
+  }
+
+  .review-card {
+    margin-bottom: 0.7rem;
+    border-color: rgba(167, 139, 250, 0.25);
+    background: rgba(124, 58, 237, 0.08);
+  }
+
+  .activity-type-icon,
+  .review-icon {
+    display: grid;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(56, 189, 248, 0.11);
+    color: #7dd3fc;
+  }
+
+  .review-icon {
+    background: rgba(167, 139, 250, 0.15);
+    color: #c4b5fd;
+  }
+
+  .activity-copy,
+  .review-copy {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .activity-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .activity-copy strong,
+  .review-copy strong {
+    color: #e2e8f0;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .activity-copy p,
+  .review-copy span,
+  .review-copy small,
+  .activity-copy small {
+    display: block;
+    margin: 0.3rem 0 0;
+    color: #94a3b8;
+    font-size: 0.67rem;
+  }
+
+  .review-copy small {
+    overflow: hidden;
+    max-width: 55ch;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status-chip {
+    flex: 0 0 auto;
+    padding: 0.2rem 0.4rem;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.12);
+    color: #fcd34d;
+    font-size: 0.58rem;
+  }
+}

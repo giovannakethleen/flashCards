@@ -1,0 +1,82 @@
+<main class="quiz-page">
+  <section class="panel">
+    @if (loading) {
+      <p>Carregando...</p>
+    } @else if (stage === 'config') {
+      <header>
+        <div><p class="eyebrow">Prática de inglês</p><h1>Fazer prova</h1><p>Escolha um escopo e pratique no seu ritmo.</p></div>
+        <a routerLink="/quiz" [queryParams]="{ view: 'history' }" class="text-link">Minhas provas</a>
+      </header>
+      <div class="fields">
+        <label>Unidade ou módulo
+          <select [(ngModel)]="source"><option value="">Todos</option>@for (s of sources; track s) {<option [value]="s">{{ s }}</option>}</select>
+        </label>
+        <label>Tema
+          <select [(ngModel)]="category"><option value="">Todos</option>@for (c of categories; track c) {<option [value]="c">{{ c }}</option>}</select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" [(ngModel)]="difficultOnly"> Só os cartões que eu mais erro</label>
+      <p class="count">{{ scopeCount }} cartões neste escopo @if (scopeCount < 4) {<span> · É preciso ter pelo menos 4 cartões.</span>}</p>
+      <div class="choices">
+        <article><h2>Prova personalizada</h2><p>Questões variadas dentro do escopo escolhido.</p><button class="primary" (click)="begin('custom')" [disabled]="scopeCount < 4">Começar</button></article>
+        <article><h2>Prova rápida diária</h2><p>Até 5 cartões estudados hoje.</p><label class="check"><input type="checkbox" [(ngModel)]="timerEnabled"> Cronômetro de 2 minutos</label><button class="primary" (click)="begin('daily')">Começar prova rápida</button></article>
+        <article><h2>Simulado do módulo</h2><p>Até 30 questões misturadas.</p><button class="primary" (click)="begin('mock')" [disabled]="scopeCount < 4">Começar simulado</button></article>
+      </div>
+    } @else if (stage === 'run' && current) {
+      <div class="run-head"><div><p class="eyebrow">{{ quizScope }}</p><h1>Questão {{ index + 1 }} de {{ questions.length }}</h1></div><strong>{{ timerEnabled && mode === 'daily' ? duration(secondsLeft) : elapsedLabel }}</strong></div>
+      <div class="progress"><span [style.width.%]="progress"></span></div>
+      <p class="prompt">{{ current.type === 'multiple_en_pt' ? current.card.english_text : current.card.portuguese_text }}</p>
+      <p class="hint">{{ current.type === 'typed' ? 'Digite a tradução em inglês' : current.type === 'multiple_en_pt' ? 'Escolha a tradução em português' : 'Escolha a tradução em inglês' }}</p>
+      @if (current.type === 'typed') {
+        <input class="answer-input" [(ngModel)]="typed" [disabled]="revealed" placeholder="Sua tradução" autofocus />
+      } @else {
+        <div class="options">
+          @for (option of current.options; track option; let i = $index) {
+            <button class="option" [class.chosen]="selected === option" [class.right]="revealed && option === (current.type === 'multiple_en_pt' ? current.card.portuguese_text : current.card.english_text)" [class.wrong]="revealed && selected === option && selected !== (current.type === 'multiple_en_pt' ? current.card.portuguese_text : current.card.english_text)" (click)="selected = option"><b>{{ i + 1 }}</b>{{ option }}</button>
+          }
+        </div>
+      }
+      @if (revealed) {
+        <div class="feedback" [class.good]="!almost && answers[answers.length - 1]?.is_correct">
+          <strong>{{ almost ? 'Quase certo' : answers[answers.length - 1]?.is_correct ? 'Certo!' : 'Resposta incorreta' }}</strong>
+          <span>Resposta correta: {{ current.type === 'multiple_en_pt' ? current.card.portuguese_text : current.card.english_text }}</span>
+          @if (almost) {
+            <div class="actions"><button class="primary" (click)="decideAlmost(true)">Contar como acerto</button><button class="secondary" (click)="decideAlmost(false)">Contar como erro</button></div>
+          }
+        </div>
+      }
+      <div class="actions">
+        @if (!revealed) {
+          <button class="primary" (click)="submit()" [disabled]="current.type === 'typed' ? !typed.trim() : !selected">Confirmar <small>Enter</small></button>
+        } @else if (!almost) {
+          <button class="primary" (click)="next()">{{ index + 1 === questions.length ? 'Finalizar' : 'Próxima questão' }} <small>Enter</small></button>
+        }
+      </div>
+    } @else if (stage === 'result') {
+      <p class="eyebrow">Prova concluída</p><h1>{{ correctCount }} de {{ questions.length }} · {{ percent }}%</h1><p>Tempo: {{ duration(elapsed) }}</p>
+      @if (hasWrongAnswers) {
+        <h2>Questões para rever</h2>
+        @for (a of answers; track $index) {
+          @if (!a.is_correct) {<div class="wrong-item"><strong>{{ a.card?.portuguese_text }}</strong><span>Sua resposta: {{ a.user_answer }}</span><span>Correta: {{ getAnswer(a) }}</span></div>}
+        }
+        <button class="secondary" (click)="retake(true)">Refazer só os erros</button>
+      }
+      <div class="actions"><button class="primary" (click)="begin(mode)">Fazer outra prova</button><button class="secondary" (click)="showHistory()">Minhas provas</button></div>
+    } @else if (stage === 'history') {
+      <header><div><p class="eyebrow">Seu progresso</p><h1>Minhas provas</h1></div><a routerLink="/quiz" class="text-link">Nova prova</a></header>
+      @if (scopeStats.length) {
+        <h2>Por escopo</h2><div class="stats">@for (s of scopeStats; track s.scope) {<article><b>{{ s.scope }}</b><span>Melhor {{ s.best }}% · Média {{ s.average }}%</span></article>}</div>
+      }
+      @for (q of history; track q.id) {
+        <button class="history-row" (click)="openQuiz(q.id)"><span><b>{{ q.scope }}</b><small>{{ date(q.finished_at) }} · {{ duration(q.duration_seconds) }}</small></span><strong>{{ q.correct_count }}/{{ q.total_questions }} · {{ score(q) }}%</strong>@if (q.retake_of && originalScores.has(q.retake_of)) {<em>{{ variation(q) }}</em>}</button>
+      } @empty {<p>Ainda não há provas registradas.</p>}
+    } @else if (stage === 'detail' && selectedQuiz) {
+      <button class="text-link" (click)="showHistory()">← Minhas provas</button><h1>{{ selectedQuiz.scope }}</h1><p>{{ date(selectedQuiz.finished_at) }} · {{ selectedQuiz.correct_count }}/{{ selectedQuiz.total_questions }} · {{ score(selectedQuiz) }}% · {{ duration(selectedQuiz.duration_seconds) }}</p>
+      <div class="actions"><button class="primary" (click)="retake()">Refazer esta prova</button><button class="secondary" (click)="retake(true)">Refazer só os erros</button></div>
+      @for (a of historyAnswers; track $index) {
+        <article class="answer-row" [class.bad]="!a.is_correct"><b>{{ a.card?.portuguese_text }}</b><span>Sua resposta: {{ a.user_answer }}</span><span>Resposta correta: {{ getAnswer(a) }}</span><small>{{ a.is_correct ? 'Acertou' : 'Errou' }} · {{ a.question_type === 'typed' ? 'Digitar tradução' : a.question_type === 'multiple_en_pt' ? 'EN → PT' : 'PT → EN' }}</small></article>
+      }
+    }
+    @if (error) {<p class="error" role="alert">{{ error }}</p>}
+  </section>
+</main>

@@ -1,0 +1,315 @@
+app-dashboard {
+
+
+  .weekly-progress-bar {
+    align-self: end;
+    width: min(100%, 22px);
+    min-height: 3px;
+    border-radius: 5px 5px 2px 2px;
+    background: linear-gradient(180deg, #34d399, #0e7490);
+    transition: height 200ms ease;
+  }
+
+  .weekly-progress > p,
+  .no-difficult-cards {
+    margin: 0.55rem 0 0;
+    color: #94a3b8;
+    font-size: 0.75rem;
+  }
+
+  .difficult-list {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .difficult-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .difficult-review-button {
+    min-height: 38px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.12);
+    color: #bae6fd;
+    font-size: 0.78rem;
+    font-weight: 750;
+  }
+
+  .difficult-review-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .difficult-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.1);
+  }
+
+  .difficult-card span {
+    display: grid;
+    gap: 0.18rem;
+    min-width: 0;
+  }
+
+  .difficult-card strong {
+    overflow: hidden;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .difficult-card small {
+    color: #94a3b8;
+    font-size: 0.73rem;
+  }
+
+  .difficult-card > small {
+    flex: 0 0 auto;
+    color: #fbbf24;
+  }
+
+  .hero {
+    position: relative;
+    display: grid;
+    min-height: 390px;
+    place-items: center;
+    overflow: hidden;
+    padding: 3rem 1.5rem;
+    border: 1px solid rgba(96, 165, 250, 0.16);
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse at center, rgba(37, 99, 235, 0.18), transparent 52%),
+      linear-gradient(135deg, #151d4a 0%, #171a48 48%, #101a3c 100%);
+    text-align: center;
+  }
+
+  .hero::after {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(147, 197, 253, 0.16) 0.7px, transparent 0.7px);
+    background-size: 24px 24px;
+    content: '';
+    opacity: 0.23;
+    pointer-events: none;
+  }
+
+  .hero-orbit {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    aspect-ratio: 1;
+    border: 1px solid rgba(191, 219, 254, 0.11);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .orbit-one {
+    width: min(340px, 42vw);
+  }
+
+  .orbit-two {
+    width: min(230px, 30vw);
+    border-color: rgba(191, 219, 254, 0.16);
+  }
+
+  .orbit-dot {
+    position: absolute;
+    z-index: 1;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.9);
+  }
+
+  .dot-one {
+    top: 22%;
+    left: 28%;
+  }
+
+  .dot-two {
+    top: 55%;
+    right: 27%;
+  }
+
+  .floating-word {
+    position: absolute;
+    z-index: 1;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid rgba(147, 197, 253, 0.2);
+    border-radius: 8px;
+    background: rgba(11, 18, 45, 0.6);
+    color: #c7d2fe;
+    font-size: 0.7rem;
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgba(2, 6, 23, 0.2);
+  }
+
+  .word-one {
+    top: 28%;
+    left: 17%;
+    transform: rotate(-8deg);
+  }
+
+  .word-two {
+    right: 15%;
+    bottom: 30%;
+    color: #a5f3fc;
+    transform: rotate(7deg);
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 650px);
+  }
+
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    color: #a5f3fc;
+    font-size: 0.62rem;
+    font-weight: 850;
+    letter-spacing: 0.17em;
+  }
+
+  .hero h1 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+    text-shadow: 0 4px 28px rgba(15, 23, 42, 0.25);
+  }
+
+  .hero h1 span {
+    color: #b7c8ff;
+  }
+
+  .hero-copy {
+    max-width: 470px;
+    margin: 0.95rem auto 1.2rem;
+    color: #b2bfd9;
+    font-size: 0.83rem;
+    line-height: 1.6;
+  }
+
+  .hero-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+  }
+
+  .hero-button,
+  .hero-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    min-height: 41px;
+    padding: 0.7rem 1rem;
+    border-radius: 9px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    transition: 150ms ease;
+  }
+
+  .hero-button {
+    border: 1px solid transparent;
+    background: #6d63ed;
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.26);
+  }
+
+  .hero-button:hover {
+    transform: translateY(-1px);
+    background: #8178ff;
+  }
+
+  .hero-secondary {
+    border: 1px solid rgba(165, 180, 252, 0.3);
+    background: rgba(15, 23, 42, 0.18);
+    color: #e0e7ff;
+  }
+
+  .hero-secondary:hover {
+    border-color: rgba(165, 180, 252, 0.6);
+    background: rgba(99, 102, 241, 0.18);
+  }
+
+  .hero-proof {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.15rem;
+    color: #94a3b8;
+    font-size: 0.68rem;
+  }
+
+  .hero-proof strong {
+    color: #e0e7ff;
+    font-size: 0.8rem;
+  }
+
+  .hero-proof i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+
+  .overview,
+  .tools-section {
+    margin-top: 1.9rem;
+  }
+
+  .section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .section-title h2 {
+    margin: 0;
+    color: #e5e7eb;
+    font-size: 1rem;
+    font-weight: 750;
+  }
+
+  .section-note {
+    color: #64748b;
+    font-size: 0.7rem;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .stat-card {
+    min-height: 136px;
+    padding: 0.9rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.13);
+    border-radius: 13px;
+    background: rgba(15, 23, 42, 0.72);
+  }
+}

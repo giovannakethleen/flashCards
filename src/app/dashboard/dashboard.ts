@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { CardService, type DailyActivity, type LearningInsights } from '../cards/card.service';
+import { CardBackupService } from '../cards/card-backup.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -43,6 +44,7 @@ export class DashboardComponent implements OnInit {
   constructor(
     private readonly router: Router,
     private readonly cardService: CardService,
+    private readonly cardBackup: CardBackupService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
@@ -81,7 +83,7 @@ export class DashboardComponent implements OnInit {
         date.setDate(weekStart.getDate() + index);
         const isoDate = this.formatDate(date);
         const item = activity.find((day) => day.date === isoDate);
-        const total = item ? item.cardsAdded + item.cardsStudied + item.reviews : 0;
+        const total = item ? item.cardsAdded + item.reviews : 0;
         return {
           date: isoDate,
           label: new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' }).format(date),
@@ -220,7 +222,7 @@ export class DashboardComponent implements OnInit {
 
   async exportJson() {
     try {
-      const json = await this.cardService.exportJson();
+      const json = await this.cardBackup.exportJson();
       const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -249,7 +251,7 @@ export class DashboardComponent implements OnInit {
 
     try {
       const mode = window.confirm('Deseja substituir os cartões existentes pela importação?');
-      const importedCount = await this.cardService.importJson(file, mode ? 'replace' : 'merge');
+      const importedCount = await this.cardBackup.importJson(file, mode ? 'replace' : 'merge');
       this.statusMessage = `Importação concluída: ${importedCount} cartão(es) salvos.`;
       await this.loadStats();
     } catch (error) {

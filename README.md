@@ -85,6 +85,8 @@ O painel também usa um calendário de atividade. Depois de criar a tabela `flas
 -- supabase/activity-calendar.sql
 ```
 
+Depois, aplique também `supabase/card-maintenance-functions.sql`. Esse arquivo instala as funções usadas para substituir a coleção em uma única transação e calcular as estatísticas do painel no banco.
+
 Essa migração registra novas adições automaticamente, preenche a data de criação dos cartões que ainda existem e passa a registrar cada revisão junto com a atualização do cartão. Ela não consegue recuperar revisões antigas por dia, pois esses eventos não eram armazenados. O calendário mostra cartões adicionados, cartões distintos estudados e número de tentativas de revisão por dia.
 
 O painel também mostra a taxa de acerto, a evolução semanal das últimas oito semanas, os cartões com mais erros e uma sequência de dias de revisão. Os gráficos por período dependem dos eventos registrados por essa migração e não reconstroem o histórico anterior à sua instalação. **Estudar agora** inicia uma sessão de até cinco cartões; quando não há cartões pendentes, permite revisar cartões da coleção. **Revisar difíceis** inicia uma sessão apenas com cartões que têm erros registrados.

@@ -1,30 +1,21 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { StudyNotesComponent } from './study-notes';
+import { MonthlyPlanManager } from './monthly-plan-manager';
+import { StudyPlanCalendar, type CalendarView, type CalendarDay } from './study-plan-calendar';
 
 import { Router } from '@angular/router';
 
-import { createLevelTwoSchedule } from './monthly-schedule';
 
 import { CardService, type DailyActivity } from '../cards/card.service';
-import { FlashcardGenerationService } from '../core/flashcard-generation.service';
 import {
   StudyPlanService,
   type ScheduledReview,
   type StudyActivity,
   type StudyActivityInput,
   type StudyActivityStatus,
-  type StudyNote,
   type StudyActivityType,
 } from './study-plan.service';
-
-type CalendarView = 'month' | 'week' | 'day';
-
-interface CalendarDay {
-  date: string;
-  dayNumber: number;
-  isToday: boolean;
-  isSelected: boolean;
-}
 
 interface ActivityForm {
   title: string;
@@ -40,10 +31,11 @@ interface ActivityForm {
 @Component({
   selector: 'app-study-plan',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, StudyNotesComponent],
   templateUrl: './study-plan.html',
 })
 export class StudyPlanComponent implements OnInit, OnDestroy {
+  private readonly calendar = inject(StudyPlanCalendar);
   readonly weekdayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   readonly activityTypes: Array<{ value: StudyActivityType; label: string }> = [
     { value: 'study_lesson', label: 'Estudar unidade ou lição' },
@@ -55,8 +47,8 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
 
   view: CalendarView = 'week';
   activeTab: 'calendar' | 'notes' = 'calendar';
-  displayedDate = this.startOfDay(new Date());
-  selectedDate = this.formatDate(new Date());
+  displayedDate = this.calendar.startOfDay(new Date());
+  selectedDate = this.calendar.formatDate(new Date());
   activities: StudyActivity[] = [];
   scheduledReviews: ScheduledReview[] = [];
   dailyActivity: DailyActivity[] = [];
@@ -79,25 +71,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   deletingPlan = false;
   dayNoteContent = '';
   dayNoteStatus = '';
-  notes: StudyNote[] = [];
-  selectedNote: StudyNote | null = null;
-  noteSearch = '';
-  noteTagFilter = '';
-  noteTagDraft = '';
-  notePreview = false;
-  private noteTextarea?: HTMLTextAreaElement;
-  notesLoading = false;
-  notesError = '';
-  creatingNote = false;
-  deletingNote = false;
-  notePendingDelete: StudyNote | null = null;
-  freeNoteStatus = '';
-  noteAiError = '';
-  noteExplanation = '';
-  explainingNote = false;
   private dayNoteTimer: ReturnType<typeof setTimeout> | null = null;
-  private freeNoteTimer: ReturnType<typeof setTimeout> | null = null;
-  private freeNoteSaveVersion = 0;
   readonly activityStatuses: Array<{ value: StudyActivityStatus; label: string }> = [
     { value: 'planned', label: 'Planejada' },
     { value: 'completed', label: 'Concluída' },
@@ -107,17 +81,15 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   ];
   constructor(
     private readonly service: StudyPlanService,
+    private readonly monthlyPlanManager: MonthlyPlanManager,
     private readonly cardService: CardService,
-    private readonly flashcardGeneration: FlashcardGenerationService,
     private readonly router: Router,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
     this.activeTab = this.router.url.startsWith('/study-notes') ? 'notes' : 'calendar';
-    if (this.activeTab === 'notes') {
-      void this.loadNotes();
-    } else {
+    if (this.activeTab === 'calendar') {
       void this.loadCalendar();
     }
   }
@@ -125,18 +97,6 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     if (this.dayNoteTimer) {
       this.flushDayNote();
-    }
-    if (this.freeNoteTimer && this.selectedNote) {
-      clearTimeout(this.freeNoteTimer);
-      void this.service.updateNote(
-        this.selectedNote.id,
-        this.selectedNote.title,
-        this.selectedNote.content,
-        this.selectedNote.tags ?? [],
-      ).catch((error: unknown) => {
-        this.freeNoteStatus =
-          error instanceof Error ? error.message : 'Não foi possível salvar a nota.';
-      });
     }
   }
 
@@ -147,9 +107,9 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     void this.loadDayNote(this.selectedDate);
 
     try {
-      const { start, endExclusive } = this.visibleRange();
-      const startDate = this.formatDate(start);
-      const endDate = this.formatDate(new Date(endExclusive.getTime() - 86400000));
+      const { start, endExclusive } = this.calendar.visibleRange(this.view, this.displayedDate);
+      const startDate = this.calendar.formatDate(start);
+      const endDate = this.calendar.formatDate(new Date(endExclusive.getTime() - 86400000));
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const [activities, reviews, dailyActivity] = await Promise.all([
         this.service.listActivities(startDate, endDate),
@@ -168,6 +128,12 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     }
   }
 
+  private updateCalendarDays() {
+    const grid = this.calendar.buildGrid(this.view, this.displayedDate, this.selectedDate);
+    this.periodLabel = grid.periodLabel;
+    this.monthDays = grid.monthDays;
+    this.weekDays = grid.weekDays;
+  }
   setView(view: CalendarView) {
     this.view = view;
     void this.loadCalendar();
@@ -186,19 +152,19 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
         1,
       );
     } else if (this.view === 'week') {
-      this.displayedDate = this.addDays(this.displayedDate, offset * 7);
+      this.displayedDate = this.calendar.addDays(this.displayedDate, offset * 7);
     } else {
-      this.displayedDate = this.addDays(this.displayedDate, offset);
+      this.displayedDate = this.calendar.addDays(this.displayedDate, offset);
     }
-    this.selectedDate = this.formatDate(this.displayedDate);
+    this.selectedDate = this.calendar.formatDate(this.displayedDate);
     this.closeForm();
     void this.loadCalendar();
   }
 
   goToToday() {
     this.flushDayNote();
-    this.displayedDate = this.startOfDay(new Date());
-    this.selectedDate = this.formatDate(this.displayedDate);
+    this.displayedDate = this.calendar.startOfDay(new Date());
+    this.selectedDate = this.calendar.formatDate(this.displayedDate);
     this.closeForm();
     void this.loadCalendar();
   }
@@ -247,7 +213,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
       await this.service.saveActivity({ ...activity, starts_on: date }, activity.id);
       this.flushDayNote();
       this.selectedDate = date;
-      this.displayedDate = this.startOfDay(new Date(`${date}T00:00:00`));
+      this.displayedDate = this.calendar.startOfDay(new Date(`${date}T00:00:00`));
       await this.loadCalendar();
     } catch (error) {
       this.errorMessage =
@@ -261,7 +227,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   selectDate(date: string) {
     this.flushDayNote();
     this.selectedDate = date;
-    this.displayedDate = this.parseDate(date);
+    this.displayedDate = this.calendar.parseDate(date);
     this.closeForm();
     this.updateCalendarDays();
     void this.loadDayNote(date);
@@ -280,7 +246,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
 
   activityLevel(date: string) {
     const activity = this.activityFor(date);
-    const total = activity.cardsAdded + activity.cardsStudied + activity.reviews;
+    const total = activity.cardsAdded + activity.reviews;
     return total === 0 ? 0 : total === 1 ? 1 : total <= 3 ? 2 : total <= 6 ? 3 : 4;
   }
 
@@ -348,216 +314,6 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
           error instanceof Error ? error.message : 'Não foi possível carregar a anotação.';
       }
     } finally {
-      this.changeDetector.markForCheck();
-    }
-  }
-
-  get filteredNotes() {
-    const query = this.noteSearch.trim().toLocaleLowerCase();
-    return [...this.notes].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).filter((note) =>
-      (!query || note.title.toLocaleLowerCase().includes(query) || note.content.toLocaleLowerCase().includes(query) || (note.tags ?? []).some((tag) => tag.toLocaleLowerCase().includes(query))) &&
-      (!this.noteTagFilter || (note.tags ?? []).includes(this.noteTagFilter)));
-  }
-
-  get allNoteTags() { return [...new Set(this.notes.flatMap((note) => note.tags ?? []))].sort(); }
-
-  addNoteTag(event?: Event) {
-    event?.preventDefault();
-    const note = this.selectedNote;
-    const tag = this.noteTagDraft.trim().replace(/^#/, '').slice(0, 30);
-    if (!note || !tag || (note.tags ?? []).some((item) => item.toLowerCase() === tag.toLowerCase())) return;
-    note.tags = [...(note.tags ?? []), tag]; this.noteTagDraft = ''; this.scheduleNoteSave();
-  }
-
-  removeNoteTag(tag: string) {
-    if (!this.selectedNote) return;
-    this.selectedNote.tags = (this.selectedNote.tags ?? []).filter((item) => item !== tag); this.scheduleNoteSave();
-  }
-
-  registerNoteTextarea(element: HTMLTextAreaElement) { this.noteTextarea = element; }
-
-  formatNote(mark: 'bold' | 'italic' | 'code' | 'heading' | 'bullet' | 'number') {
-    const note = this.selectedNote;
-    const area = this.noteTextarea;
-    if (!note || !area) return;
-    const start = area.selectionStart;
-    const end = area.selectionEnd;
-    const selected = note.content.slice(start, end);
-    let replacement: string;
-    if (mark === 'heading') replacement = selected.split('\n').map((line) => `## ${line}`).join('\n');
-    else if (mark === 'bullet') replacement = selected.split('\n').map((line) => `- ${line}`).join('\n');
-    else if (mark === 'number') replacement = selected.split('\n').map((line, index) => `${index + 1}. ${line}`).join('\n');
-    else { const token = mark === 'bold' ? '**' : mark === 'italic' ? '*' : '`'; replacement = `${token}${selected || 'texto'}${token}`; }
-    note.content = note.content.slice(0, start) + replacement + note.content.slice(end);
-    this.scheduleNoteSave();
-    requestAnimationFrame(() => { area.focus(); area.setSelectionRange(start, start + replacement.length); });
-  }
-
-  renderMarkdown(source: string): string {
-    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
-    const inline = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    const lines = source.replace(/\r/g, '').split('\n'); const out: string[] = [];
-    for (let i = 0; i < lines.length;) {
-      if (lines[i].startsWith('```')) { const code: string[] = []; i++; while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]); i++; out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`); continue; }
-      if (/^\|.*\|$/.test(lines[i]) && i + 1 < lines.length && /^\|[\s:|-]+\|$/.test(lines[i + 1])) { const rows: string[][] = [lines[i].split('|').slice(1, -1).map((x) => x.trim())]; i += 2; while (i < lines.length && /^\|.*\|$/.test(lines[i])) rows.push(lines[i++].split('|').slice(1, -1).map((x) => x.trim())); out.push(`<table><thead><tr>${rows[0].map((x) => `<th>${inline(x)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((r) => `<tr>${r.map((x) => `<td>${inline(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`); continue; }
-      const h = /^(#{1,6})\s+(.+)$/.exec(lines[i]); if (h) { const n = h[1].length; out.push(`<h${n}>${inline(h[2])}</h${n}>`); i++; continue; }
-      if (/^\s*[-*+]\s+/.test(lines[i])) { const a: string[] = []; while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) a.push(`<li>${inline(lines[i++].replace(/^\s*[-*+]\s+/, ''))}</li>`); out.push(`<ul>${a.join('')}</ul>`); continue; }
-      if (/^\s*\d+\.\s+/.test(lines[i])) { const a: string[] = []; while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) a.push(`<li>${inline(lines[i++].replace(/^\s*\d+\.\s+/, ''))}</li>`); out.push(`<ol>${a.join('')}</ol>`); continue; }
-      if (lines[i].trim()) out.push(`<p>${inline(lines[i])}</p>`); i++;
-    }
-    return out.join('');
-  }
-
-  async loadNotes() {
-    this.notesLoading = true;
-    this.notesError = '';
-    try {
-      this.notes = await this.service.listNotes();
-      if (this.selectedNote) {
-        this.selectedNote =
-          this.notes.find((note) => note.id === this.selectedNote?.id) ?? null;
-      }
-      if (!this.selectedNote && this.notes.length) {
-        this.selectedNote = this.notes[0];
-      }
-    } catch (error) {
-      this.notesError =
-        error instanceof Error ? error.message : 'Não foi possível carregar suas notas.';
-    } finally {
-      this.notesLoading = false;
-      this.changeDetector.markForCheck();
-    }
-  }
-
-  selectNote(note: StudyNote) {
-    const previous = this.selectedNote;
-    if (previous && previous.id !== note.id && this.freeNoteTimer) {
-      clearTimeout(this.freeNoteTimer);
-      this.freeNoteTimer = null;
-      void this.service
-        .updateNote(previous.id, previous.title, previous.content, previous.tags ?? [])
-        .catch((error: unknown) => {
-          this.notesError = error instanceof Error ? error.message : 'Não foi possível salvar a nota.';
-          this.changeDetector.markForCheck();
-        });
-    }
-    this.selectedNote = note;
-    this.noteExplanation = '';
-    this.noteAiError = '';
-    this.freeNoteStatus = '';
-  }
-
-  async createFreeNote() {
-    if (this.creatingNote) {
-      return;
-    }
-    this.creatingNote = true;
-    this.notesError = '';
-    try {
-      const note = await this.service.createNote('Nova nota');
-      this.notes = [note, ...this.notes];
-      this.selectedNote = note;
-      this.noteSearch = '';
-      this.noteExplanation = '';
-    } catch (error) {
-      this.notesError = error instanceof Error ? error.message : 'Não foi possível criar a nota.';
-    } finally {
-      this.creatingNote = false;
-      this.changeDetector.markForCheck();
-    }
-  }
-
-  scheduleNoteSave() {
-    const note = this.selectedNote;
-    if (!note) {
-      return;
-    }
-    this.freeNoteStatus = 'Salvando...';
-    if (this.freeNoteTimer) {
-      clearTimeout(this.freeNoteTimer);
-    }
-    const version = ++this.freeNoteSaveVersion;
-    this.freeNoteTimer = setTimeout(() => {
-      this.freeNoteTimer = null;
-      void this.service
-        .updateNote(note.id, note.title, note.content, note.tags ?? [])
-        .then(() => {
-          note.updated_at = new Date().toISOString();
-          this.notes = [...this.notes].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-          if (version === this.freeNoteSaveVersion && this.selectedNote?.id === note.id) {
-            this.freeNoteStatus = 'Salvo';
-          }
-        })
-        .catch((error: unknown) => {
-          if (version === this.freeNoteSaveVersion && this.selectedNote?.id === note.id) {
-            this.freeNoteStatus =
-              error instanceof Error ? error.message : 'Não foi possível salvar a nota.';
-          }
-        })
-        .finally(() => this.changeDetector.markForCheck());
-    }, 1500);
-  }
-
-  deleteFreeNote(note: StudyNote) {
-    this.notePendingDelete = note;
-  }
-
-  async confirmDeleteFreeNote() {
-    const note = this.notePendingDelete;
-    if (!note) return;
-    this.notePendingDelete = null;
-    if (this.freeNoteTimer) {
-      clearTimeout(this.freeNoteTimer);
-      this.freeNoteTimer = null;
-    }
-    this.deletingNote = true;
-    this.notesError = '';
-    try {
-      await this.service.deleteNote(note.id);
-      this.notes = this.notes.filter((item) => item.id !== note.id);
-      this.selectedNote = this.notes[0] ?? null;
-      this.noteExplanation = '';
-      this.freeNoteStatus = '';
-    } catch (error) {
-      this.notesError =
-        error instanceof Error ? error.message : 'Não foi possível excluir a nota.';
-    } finally {
-      this.deletingNote = false;
-      this.changeDetector.markForCheck();
-    }
-  }
-
-  createCardsFromNote(note: StudyNote) {
-    if (note.content.trim().length > 5000) {
-      this.noteAiError = 'A IA aceita até 5.000 caracteres. Reduza o texto da nota antes de continuar.';
-      return;
-    }
-    try {
-      window.sessionStorage.setItem('flashcards-ai-note-draft', note.content);
-    } catch {
-      this.noteAiError = 'Não foi possível preparar a nota para a geração com IA neste navegador.';
-      return;
-    }
-    void this.router.navigate(['/generate-cards'], {
-      queryParams: { source: `Nota: ${note.title}`.slice(0, 160) },
-    });
-  }
-
-  async explainNote(note: StudyNote) {
-    if (note.content.trim().length > 5000) {
-      this.noteAiError = 'A IA aceita até 5.000 caracteres. Reduza o texto da nota antes de continuar.';
-      return;
-    }
-    this.explainingNote = true;
-    this.noteAiError = '';
-    this.noteExplanation = '';
-    try {
-      this.noteExplanation = await this.flashcardGeneration.explain(note.content);
-    } catch (error) {
-      this.noteAiError =
-        error instanceof Error ? error.message : 'Não foi possível explicar este conteúdo.';
-    } finally {
-      this.explainingNote = false;
       this.changeDetector.markForCheck();
     }
   }
@@ -636,7 +392,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
       await this.service.saveActivity(input, this.editingId || undefined);
       this.flushDayNote();
       this.selectedDate = input.starts_on;
-      this.displayedDate = this.parseDate(input.starts_on);
+      this.displayedDate = this.calendar.parseDate(input.starts_on);
       this.closeForm();
       await this.loadCalendar();
     } catch (error) {
@@ -681,42 +437,21 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   }
 
   async generateMonthlyPlan() {
-    if (
-      !/^\d{4}-(0[1-9]|1[0-2])$/.test(this.planMonth) ||
-      !this.planName.trim() ||
-      this.planName.trim().length > 120
-    ) {
-      this.planMessage = 'Informe um nome e um mês válidos para criar o plano.';
-      return;
-    }
-
-    const [yearText, monthText] = this.planMonth.split('-');
-    const year = Number(yearText);
-    const month = Number(monthText);
-    const startDate = `${this.planMonth}-01`;
-    const endDate = `${this.planMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-    const activities = createLevelTwoSchedule(this.planMonth, this.planName.trim());
-
     this.generatingPlan = true;
     this.planMessage = '';
     try {
-      const created = await this.service.createMonthlyPlan(
-        this.planName.trim(),
-        startDate,
-        endDate,
-        activities,
-      );
-      if (!created) {
+      const result = await this.monthlyPlanManager.create(this.planMonth, this.planName);
+      if (!result.created) {
         this.planMessage =
           'Já existe um plano com esse nome neste mês. Edite as atividades existentes para evitar duplicatas.';
         return;
       }
 
       this.flushDayNote();
-      this.selectedDate = startDate;
-      this.displayedDate = this.parseDate(startDate);
+      this.selectedDate = result.startDate;
+      this.displayedDate = this.calendar.parseDate(result.startDate);
       this.view = 'month';
-      this.planMessage = `${activities.length} atividades criadas para ${this.planMonth}. O plano é uma meta orientativa; ajuste o calendário como preferir.`;
+      this.planMessage = `${result.activityCount} atividades criadas para ${this.planMonth}. O plano é uma meta orientativa; ajuste o calendário como preferir.`;
       await this.loadCalendar();
     } catch (error) {
       this.planMessage =
@@ -728,20 +463,13 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   }
 
   async deleteMonthlyPlan() {
-    if (
-      !/^\d{4}-(0[1-9]|1[0-2])$/.test(this.planMonth) ||
-      !this.planName.trim() ||
-      this.planName.trim().length > 120
-    ) {
-      this.planMessage = 'Informe um nome e um mês válidos para excluir o plano.';
+    try {
+      this.monthlyPlanManager.validate(this.planMonth, this.planName, 'excluir');
+    } catch (error) {
+      this.planMessage = error instanceof Error ? error.message : 'Informe um nome e um mês válidos para excluir o plano.';
       return;
     }
 
-    const [yearText, monthText] = this.planMonth.split('-');
-    const year = Number(yearText);
-    const month = Number(monthText);
-    const startDate = `${this.planMonth}-01`;
-    const endDate = `${this.planMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
     const confirmed = window.confirm(
       `Excluir todas as atividades do plano “${this.planName.trim()}” de ${this.planMonth}? Esta ação não pode ser desfeita.`,
     );
@@ -752,11 +480,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     this.deletingPlan = true;
     this.planMessage = '';
     try {
-      const deleted = await this.service.deleteMonthlyPlan(
-        this.planName.trim(),
-        startDate,
-        endDate,
-      );
+      const deleted = await this.monthlyPlanManager.delete(this.planMonth, this.planName);
       this.planMessage = deleted
         ? `${deleted} atividades foram excluídas do plano ${this.planName.trim()} em ${this.planMonth}.`
         : `Nenhuma atividade do plano ${this.planName.trim()} foi encontrada em ${this.planMonth}.`;
@@ -769,7 +493,6 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
       this.changeDetector.markForCheck();
     }
   }
-
   get activePlanName() {
     if (this.activeTab === 'notes') {
       return 'Suas anotações de estudo em um espaço dedicado.';
@@ -815,7 +538,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
 
   reviewsOn(date: string) {
     return this.scheduledReviews.filter(
-      (review) => this.formatDate(new Date(review.next_review_at)) === date,
+      (review) => this.calendar.formatDate(new Date(review.next_review_at)) === date,
     );
   }
 
@@ -829,27 +552,11 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   }
 
   formatDateLabel(date: string) {
-    return new Intl.DateTimeFormat('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(this.parseDate(date));
-  }
-
-  formatNoteDate(date: string) {
-    return new Intl.DateTimeFormat('pt-BR', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(date));
+    return this.calendar.formatDateLabel(date);
   }
 
   weekdayLong(date: string) {
-    return new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
-      .format(this.parseDate(date))
-      .replace('.', '');
+    return this.calendar.weekdayLong(date);
   }
 
   activityTypeLabel(type: StudyActivityType) {
@@ -882,7 +589,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     return {
       title: '',
       activity_type: 'study_lesson',
-      starts_on: this.formatDate(new Date()),
+      starts_on: this.calendar.formatDate(new Date()),
       start_time: '',
       duration_minutes: null,
       actual_duration_minutes: null,
@@ -891,108 +598,5 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     };
   }
 
-  private visibleRange() {
-    if (this.view === 'month') {
-      const monthStart = new Date(
-        this.displayedDate.getFullYear(),
-        this.displayedDate.getMonth(),
-        1,
-      );
-      const start = this.addDays(monthStart, -monthStart.getDay());
-      const monthEnd = new Date(
-        this.displayedDate.getFullYear(),
-        this.displayedDate.getMonth() + 1,
-        0,
-      );
-      const lastVisible = this.addDays(monthEnd, 6 - monthEnd.getDay());
-      return { start, endExclusive: this.addDays(lastVisible, 1) };
-    }
 
-    if (this.view === 'week') {
-      const start = this.addDays(this.displayedDate, -this.displayedDate.getDay());
-      return { start, endExclusive: this.addDays(start, 7) };
-    }
-
-    return { start: this.displayedDate, endExclusive: this.addDays(this.displayedDate, 1) };
-  }
-
-  private updateCalendarDays() {
-    this.periodLabel =
-      this.view === 'day'
-        ? this.formatDateLabel(this.selectedDate)
-        : this.view === 'week'
-          ? this.formatWeekLabel()
-          : new Intl.DateTimeFormat('pt-BR', {
-              month: 'long',
-              year: 'numeric',
-            }).format(this.displayedDate);
-
-    const today = this.formatDate(new Date());
-    if (this.view === 'month') {
-      const first = new Date(this.displayedDate.getFullYear(), this.displayedDate.getMonth(), 1);
-      const daysInMonth = new Date(
-        this.displayedDate.getFullYear(),
-        this.displayedDate.getMonth() + 1,
-        0,
-      ).getDate();
-      this.monthDays = Array.from({ length: first.getDay() + daysInMonth }, (_, index) => {
-        if (index < first.getDay()) return null;
-        const dayNumber = index - first.getDay() + 1;
-        const date = this.formatDate(
-          new Date(this.displayedDate.getFullYear(), this.displayedDate.getMonth(), dayNumber),
-        );
-        return {
-          date,
-          dayNumber,
-          isToday: date === today,
-          isSelected: date === this.selectedDate,
-        };
-      });
-    } else {
-      this.monthDays = [];
-    }
-
-    const weekStart = this.addDays(this.displayedDate, -this.displayedDate.getDay());
-    this.weekDays = Array.from({ length: 7 }, (_, index) => {
-      const day = this.addDays(weekStart, index);
-      const date = this.formatDate(day);
-      return {
-        date,
-        dayNumber: day.getDate(),
-        isToday: date === today,
-        isSelected: date === this.selectedDate,
-      };
-    });
-  }
-
-  private startOfDay(date: Date) {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  }
-
-  private addDays(date: Date, days: number) {
-    const result = new Date(date);
-    result.setDate(result.getDate() + days);
-    return result;
-  }
-
-  private formatDate(date: Date) {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  }
-
-  private parseDate(date: string) {
-    const [year, month, day] = date.split('-').map(Number);
-    return new Date(year, month - 1, day);
-  }
-
-  private formatWeekLabel() {
-    const start = this.addDays(this.displayedDate, -this.displayedDate.getDay());
-    const end = this.addDays(start, 6);
-    const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
-    const startLabel = formatter.format(start);
-    const endLabel = formatter.format(end);
-
-    return start.getFullYear() === end.getFullYear()
-      ? `${startLabel} – ${endLabel} de ${end.getFullYear()}`
-      : `${startLabel} de ${start.getFullYear()} – ${endLabel} de ${end.getFullYear()}`;
-  }
 }

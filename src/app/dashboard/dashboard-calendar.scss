@@ -1,0 +1,316 @@
+app-dashboard {
+
+
+  .home-week-dot {
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 1px solid rgba(240, 246, 252, 0.06);
+    border-radius: 50%;
+    background: #232635;
+  }
+
+  .home-week-dot[data-level='1'] {
+    background: #0e4429;
+  }
+
+  .home-week-dot[data-level='2'] {
+    background: #006d32;
+  }
+
+  .home-week-dot[data-level='3'] {
+    background: #26a641;
+  }
+
+  .home-week-dot[data-level='4'] {
+    background: #39d353;
+  }
+
+  .home-month-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .home-month-totals h2 {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #dbeafe;
+    font-size: 0.85rem;
+  }
+
+  .home-month-totals article {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.75rem;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 9px;
+    background: rgba(148, 163, 184, 0.05);
+    text-align: center;
+  }
+
+  .home-month-totals strong {
+    color: #f3f4f6;
+    font-size: 1.2rem;
+  }
+
+  .home-month-totals span {
+    color: #aab2c0;
+    font-size: 0.72rem;
+  }
+
+  .calendar-link {
+    justify-self: start;
+    padding: 0.35rem 0;
+    border: 0;
+    background: transparent;
+    color: #7dd3fc;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .calendar-link:hover,
+  .calendar-link:focus-visible {
+    color: #bae6fd;
+    text-decoration: underline;
+  }
+
+  .home-loading {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 0.78rem;
+  }
+
+  .activity-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .activity-heading h1 {
+    margin: 0;
+    color: #e5e7eb;
+    font-size: clamp(1.35rem, 3vw, 1.8rem);
+    letter-spacing: -0.025em;
+  }
+
+  .activity-heading p {
+    margin: 0.35rem 0 0;
+    color: #94a3b8;
+    font-size: 0.78rem;
+  }
+
+  .activity-heading > strong {
+    color: #a7f3d0;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .activity-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-width: 0;
+    gap: 1.25rem;
+    padding: 1rem 1.1rem 0.85rem;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    background: rgba(13, 17, 23, 0.76);
+  }
+
+  .activity-loading {
+    display: block;
+    color: #94a3b8;
+  }
+
+  .month-calendar {
+    min-width: 0;
+  }
+
+  .month-navigation {
+    display: grid;
+    grid-template-columns: 2rem 1fr 2rem;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+
+  .month-navigation h2 {
+    margin: 0;
+    color: #c9d1d9;
+    font-size: 0.88rem;
+    font-weight: 650;
+    text-align: center;
+    text-transform: capitalize;
+  }
+
+  .month-arrow {
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #aab2c0;
+    font-size: 1.35rem;
+    cursor: pointer;
+  }
+
+  .month-arrow:hover:not(:disabled),
+  .month-arrow:focus-visible {
+    background: rgba(148, 163, 184, 0.12);
+    color: #fff;
+  }
+
+  .month-arrow:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .weekday-names,
+  .calendar-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    min-width: 0;
+    gap: 0.4rem;
+  }
+
+  .weekday-names {
+    margin-bottom: 0.45rem;
+    color: #8b949e;
+    font-size: 0.68rem;
+    text-align: center;
+  }
+
+  .activity-day {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    width: 100%;
+    aspect-ratio: 1;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(240, 246, 252, 0.04);
+    border-radius: 50%;
+    background: #232635;
+    color: #c9d1d9;
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+
+  .planned-marker {
+    position: absolute;
+    right: -0.15rem;
+    bottom: -0.15rem;
+    display: grid;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    place-items: center;
+    padding: 0 0.2rem;
+    border: 1px solid #0b1220;
+    border-radius: 999px;
+    background: #7c3aed;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 800;
+  }
+
+  button.activity-day:hover,
+  button.activity-day:focus-visible {
+    outline: 1px solid #8b949e;
+    outline-offset: 1px;
+  }
+
+  button.activity-day.selected {
+    outline: 2px solid #f0f6fc;
+    outline-offset: 1px;
+  }
+
+  button.activity-day.today:not(.selected) {
+    border-color: #f59e0b;
+  }
+
+  .activity-day[data-level='1'] {
+    background: #0e4429;
+  }
+
+  .activity-day[data-level='2'] {
+    background: #006d32;
+  }
+
+  .activity-day[data-level='3'] {
+    background: #26a641;
+  }
+
+  .activity-day[data-level='4'] {
+    background: #39d353;
+  }
+
+  .activity-day.future {
+    border-color: transparent;
+    background: transparent;
+    color: #596173;
+    cursor: default;
+  }
+
+  .calendar-empty {
+    aspect-ratio: 1;
+  }
+
+  .calendar-legend {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.7rem;
+    color: #8b949e;
+    font-size: 0.6rem;
+  }
+
+  .legend-day {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #232635;
+  }
+
+  .legend-day[data-level='1'] {
+    background: #0e4429;
+  }
+  .legend-day[data-level='2'] {
+    background: #006d32;
+  }
+  .legend-day[data-level='3'] {
+    background: #26a641;
+  }
+  .legend-day[data-level='4'] {
+    background: #39d353;
+  }
+
+  .activity-details {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .month-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .month-stat {
+    display: flex;
+    min-height: 78px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.65rem;
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.06);
+    text-align: center;
+  }
+}

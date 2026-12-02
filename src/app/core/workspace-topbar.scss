@@ -1,0 +1,173 @@
+:host {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  grid-column: 1 / -1;
+  display: block;
+}
+
+.topbar {
+  display: grid;
+  grid-template-columns: 220px 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 72px;
+  padding: 0 2rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(8, 15, 29, 0.92);
+  backdrop-filter: blur(18px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #dbeafe;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.brand img {
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+.topbar-center {
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 0.55rem;
+  color: #75849a;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.75);
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.13);
+  color: #7dd3fc;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.profile-email {
+  max-width: 240px;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.logout-button,
+.mobile-menu-toggle {
+  border: 1px solid rgba(96, 165, 250, 0.23);
+  border-radius: 9px;
+  color: #dbeafe;
+  font-weight: 700;
+}
+
+.logout-button {
+  padding: 0.55rem 0.9rem;
+  background: rgba(96, 165, 250, 0.08);
+  color: #cbd5e1;
+  font-size: 0.76rem;
+}
+
+.logout-button:hover {
+  border-color: rgba(56, 189, 248, 0.52);
+  color: #bae6fd;
+}
+
+.mobile-menu-toggle {
+  display: none;
+  min-height: 44px;
+  padding: 0.55rem 0.8rem;
+  background: rgba(96, 165, 250, 0.1);
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    grid-template-columns: 190px 1fr auto;
+    padding-inline: 1.2rem;
+  }
+}
+
+@media (max-width: 700px) {
+  :host {
+    display: block;
+  }
+
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    min-height: 62px;
+    padding: 0 1rem;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .topbar-center,
+  .profile-email {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand {
+    font-size: 0.76rem;
+  }
+
+  .brand img {
+    width: 33px;
+    height: 33px;
+  }
+
+  .logout-button {
+    padding: 0.48rem 0.65rem;
+    font-size: 0.69rem;
+  }
+
+  .mobile-menu-toggle {
+    font-size: 0.75rem;
+  }
+}

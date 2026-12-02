@@ -1,0 +1,25 @@
+<header class="topbar">
+  <a class="brand" routerLink="/dashboard" aria-label="FlashCards - início">
+    <img src="icons/icon-512x512.png" alt="" />
+    <span>FlashCards</span>
+  </a>
+  <button
+    type="button"
+    class="mobile-menu-toggle"
+    (click)="menuToggle.emit()"
+    [attr.aria-expanded]="mobileMenuOpen()"
+    aria-controls="primary-navigation"
+    [attr.aria-label]="mobileMenuOpen() ? 'Fechar menu' : 'Abrir menu'"
+  >
+    {{ mobileMenuOpen() ? 'Fechar' : 'Menu' }}
+  </button>
+  <div class="topbar-center">
+    <span class="online-dot"></span>
+    <span>SEU ESPAÇO DE INGLÊS</span>
+  </div>
+  <div class="profile">
+    <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
+    <span class="profile-email">{{ email() }}</span>
+    <button type="button" class="logout-button" (click)="signOut.emit()">Sair</button>
+  </div>
+</header>

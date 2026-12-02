@@ -107,6 +107,7 @@ O front-end usa a Publishable key, que é pública por definição, e não deve 
 | `supabase/flashcards.sql` | Tabela `flashcards`, índices e política para cada usuário gerenciar os próprios cartões |
 | `supabase/flashcard-level.sql` | Migração que adiciona o nível opcional de inglês a instalações existentes |
 | `supabase/activity-calendar.sql` | Tabela de atividade, registro de criação/revisão e funções para o calendário |
+| `supabase/card-maintenance-functions.sql` | Substituição transacional da coleção e resumo agregado das estatísticas |
 | `supabase/study-plan.sql` | Tabela e políticas das atividades do plano de estudos |
 | `supabase/translation-usage.sql` | Contadores de uso e função de reserva para limitar chamadas de tradução |
 | `supabase/functions/translate-card/index.ts` | Edge Function autenticada que controla limites e encaminha a solicitação de tradução |

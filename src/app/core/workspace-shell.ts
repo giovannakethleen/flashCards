@@ -2,11 +2,12 @@ import { Component } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from './auth.service';
+import { WorkspaceTopbarComponent } from './workspace-topbar';
 
 @Component({
   selector: 'app-workspace-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, WorkspaceTopbarComponent],
   templateUrl: './workspace-shell.html',
   styleUrl: './workspace-shell.scss',
 })
@@ -18,11 +19,6 @@ export class WorkspaceShellComponent {
     public readonly auth: AuthService,
     private readonly router: Router,
   ) {}
-
-  get userInitial() {
-    const email = this.auth.currentUser()?.email;
-    return email?.charAt(0).toUpperCase() ?? '?';
-  }
 
   toggleMobileMenu() {
     this.mobileMenuOpen = !this.mobileMenuOpen;
