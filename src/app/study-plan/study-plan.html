@@ -6,9 +6,6 @@
           <h1>Plano</h1>
           <p class="intro">Organize suas sessões, lições e revisões.</p>
         </div>
-        <button type="button" class="primary-button add-top" (click)="openNewActivity()">
-          <span aria-hidden="true">＋</span> Nova atividade
-        </button>
       </header>
 
       @if (errorMessage) {
@@ -27,21 +24,28 @@
       </section>
       @if (courseExpanded) { <app-my-course (lessonChanged)="onCourseLessonChanged()" /> }
 
-      <section class="weekly-template" aria-label="Modelo semanal">
-        <div><h2>Modelo semanal</h2><p>Atividades fixas para preencher somente os dias ainda vazios.</p></div>
-        @for (rule of weeklyTemplate; track $index) {
-          <div class="template-rule">
-            <select [(ngModel)]="rule.activity_type" [ngModelOptions]="{standalone:true}" aria-label="Tipo de atividade">
-              @for (type of activityTypes; track type.value) { @if (type.value !== 'study_lesson') { <option [value]="type.value">{{ type.label }}</option> } }
-            </select>
-            <label>Duração <input type="number" min="1" max="1440" [(ngModel)]="rule.duration_minutes" [ngModelOptions]="{standalone:true}"> min</label>
-            <div class="template-weekdays">@for (day of [1,2,3,4,5,6,0]; track day) { <button type="button" [class.active]="rule.days.includes(day)" (click)="toggleTemplateDay(rule, day)">{{ weekdayNames[day] }}</button> }</div>
-            <button type="button" class="text-button" (click)="weeklyTemplate.splice($index,1)" aria-label="Remover atividade">Remover</button>
+      <section class="weekly-template" id="weekly-plan" aria-label="Planejamento semanal">
+        <header class="weekly-template-heading">
+          <div><h2>Planejar esta semana · {{ weeklyTemplateHours }} h</h2><p>Adicione a rotina semanal de uma vez. O que já estiver no calendário será mantido.</p></div>
+          <button type="button" class="secondary-button" [attr.aria-expanded]="weeklyTemplateOpen" (click)="weeklyTemplateOpen = !weeklyTemplateOpen">{{ weeklyTemplateOpen ? 'Recolher' : 'Ver rotina' }}</button>
+        </header>
+        @if (weeklyTemplateOpen) {
+          <div class="weekly-template-content">
+            @for (rule of weeklyTemplate; track $index) {
+              <div class="template-rule">
+                <select [(ngModel)]="rule.activity_type" [ngModelOptions]="{standalone:true}" aria-label="Tipo de atividade">
+                  @for (type of activityTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+                </select>
+                <label>Duração <input type="number" min="1" max="1440" [(ngModel)]="rule.duration_minutes" [ngModelOptions]="{standalone:true}"> min</label>
+                <div class="template-weekdays">@for (day of [1,2,3,4,5,6,0]; track day) { <button type="button" [class.active]="rule.days.includes(day)" (click)="toggleTemplateDay(rule, day)">{{ weekdayNames[day] }}</button> }</div>
+                <button type="button" class="text-button" (click)="weeklyTemplate.splice($index,1)" aria-label="Remover atividade">Remover</button>
+              </div>
+            }
+            <button type="button" class="secondary-button" (click)="weeklyTemplate.push({activity_type:'watch_video',duration_minutes:30,days:[1,3,5]})">Adicionar item semanal</button>
+            <button type="button" class="primary-button" (click)="saveWeeklyTemplate()" [disabled]="templateSaving">{{ templateSaving ? 'Adicionando atividades...' : 'Adicionar atividades desta semana' }}</button>
+            @if (templateMessage) { <p role="status">{{ templateMessage }}</p> }
           </div>
         }
-        <button type="button" class="secondary-button" (click)="weeklyTemplate.push({activity_type:'watch_video',duration_minutes:30,days:[1,3,5]})">Adicionar atividade</button>
-        <button type="button" class="primary-button" (click)="saveWeeklyTemplate()">Salvar modelo e preencher 14 dias</button>
-        @if (templateMessage) { <p role="status">{{ templateMessage }}</p> }
       </section>
 
       <section class="calendar-panel" aria-label="Calendário do plano de estudos">
@@ -123,7 +127,7 @@
                     (click)="selectDate(day.date)"
                   >
                     <span class="day-number">{{ day.dayNumber }}</span>
-                    @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Nível {{ milestone.level }} concluído</span> }
+                    @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Meta: concluir nível {{ milestone.level }}</span> }
                     <span class="day-items">
                       @for (activity of activitiesOn(day.date).slice(0, 2); track activity.id) {
                         <span
@@ -184,7 +188,7 @@
               >
                 <span class="week-day-name">{{ weekdayLong(day.date) }}</span>
                 <strong>{{ day.dayNumber }}</strong>
-                @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Nível {{ milestone.level }} concluído</span> }
+                @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Meta: concluir nível {{ milestone.level }}</span> }
                 <span class="week-items">
                   @for (activity of activitiesOn(day.date).slice(0, 3); track activity.id) {
                     <span
@@ -246,9 +250,7 @@
             <p class="eyebrow">AGENDA DO DIA</p>
             <h2 id="selected-day-heading">{{ formatDateLabel(selectedDate) }}</h2>
           </div>
-          <button type="button" class="primary-button" (click)="openNewActivity()">
-            ＋ Adicionar
-          </button>
+          <a class="text-button" href="#weekly-plan">Planejar a semana</a>
         </div>
 
         <section class="day-history" aria-label="Atividade realizada neste dia">
@@ -351,30 +353,48 @@
             }
           </div>
         } @else if (!reviewsOn(selectedDate).length) {
-          <div class="empty-state">
+          <div class="empty-state" [class.compact]="formOpen">
             <span aria-hidden="true">✦</span>
-            <strong>Nenhuma atividade planejada</strong>
-            <p>Adicione uma sessão para manter seu ritmo de estudos.</p>
+            <strong>{{ formOpen ? 'Vamos planejar sua primeira atividade' : 'Nenhuma atividade planejada' }}</strong>
+            @if (!formOpen) { <p>Use o planejamento semanal acima para adicionar sua rotina.</p> }
           </div>
         }
 
         @if (formOpen) {
           <form class="activity-form" (ngSubmit)="saveActivity()" #activityForm="ngForm">
             <div class="form-heading">
-              <h3>{{ editingId ? 'Editar atividade' : 'Nova atividade' }}</h3>
+              <h3>Editar atividade</h3>
               <button type="button" class="text-button" (click)="closeForm()">Cancelar</button>
             </div>
-            <label>
-              Nome da atividade
-              <input
-                type="text"
-                name="title"
-                [(ngModel)]="form.title"
-                required
-                maxlength="120"
-                placeholder="Ex.: Unidade 3 — vocabulário de viagens"
-              />
-            </label>
+            <label for="activity-title">Nome da atividade</label>
+            <div class="activity-title-combo">
+                <input
+                  type="text"
+                  id="activity-title"
+                  name="title"
+                  [(ngModel)]="form.title"
+                  required
+                  maxlength="120"
+                  placeholder="Escolha uma sugestão ou escreva outro nome"
+                  aria-label="Nome da atividade"
+                  [attr.aria-expanded]="activitySuggestionsOpen"
+                />
+                <button
+                  type="button"
+                  class="activity-title-toggle"
+                  aria-label="Mostrar atividades já cadastradas"
+                  [attr.aria-expanded]="activitySuggestionsOpen"
+                  [disabled]="!activityTitleSuggestions.length"
+                  (click)="activitySuggestionsOpen = !activitySuggestionsOpen"
+                >⌄</button>
+                @if (activitySuggestionsOpen && activityTitleSuggestions.length) {
+                  <div class="activity-title-options" role="listbox" aria-label="Atividades já cadastradas">
+                    @for (title of activityTitleSuggestions; track title) {
+                      <button type="button" role="option" (click)="selectActivityTitle(title)">{{ title }}</button>
+                    }
+                  </div>
+                }
+            </div>
             <div class="form-row">
               <label>
                 Tipo
@@ -390,63 +410,40 @@
               </label>
             </div>
             @if (form.activity_type === 'study_lesson') {
-              <label>LiÃ§Ã£o do curso
+              <label>Lição do curso
                 <select name="course_lesson_id" [(ngModel)]="form.course_lesson_id" (ngModelChange)="selectCourseLesson($event)" required>
-                  <option value="">Selecione uma liÃ§Ã£o</option>
+                  <option value="">Selecione uma lição</option>
                   @for (lesson of courseLessons; track lesson.id) { @if (lesson.kind === 'lesson') { <option [value]="lesson.id">{{ courseLessonName(lesson) }}</option> } }
                 </select>
               </label>
             }
-            <div class="form-row">
-              <label>
-                Horário <span class="optional">(opcional)</span>
-                <input type="time" name="start_time" [(ngModel)]="form.start_time" />
-              </label>
+            <div class="form-row duration-row">
               <label>
                 Duração em minutos <span class="optional">(opcional)</span>
-                <input
-                  type="number"
-                  name="duration_minutes"
-                  [(ngModel)]="form.duration_minutes"
-                  min="1"
-                  max="1440"
-                  placeholder="Ex.: 30"
-                />
+                <input type="number" name="duration_minutes" [(ngModel)]="form.duration_minutes" min="1" max="1440" placeholder="Ex.: 45" />
               </label>
             </div>
-            <label>
-              Unidade ou lição <span class="optional">(opcional)</span>
-              <input
-                type="text"
-                name="lesson_reference"
-                [(ngModel)]="form.lesson_reference"
-                maxlength="160"
-                placeholder="Ex.: Unidade 3, lição 2"
-              />
-            </label>
-            <div class="form-row">
-              <label>
-                Duração real em minutos <span class="optional">(opcional)</span>
-                <input
-                  type="number"
-                  name="actual_duration_minutes"
-                  [(ngModel)]="form.actual_duration_minutes"
-                  min="1"
-                  max="1440"
-                  placeholder="Registrar depois"
-                />
-              </label>
-              <label>
-                Plano <span class="optional">(opcional)</span>
-                <input
-                  type="text"
-                  name="plan_name"
-                  [(ngModel)]="form.plan_name"
-                  maxlength="120"
-                  placeholder="A1 — Level 2"
-                />
-              </label>
-            </div>
+            <details class="activity-extra">
+              <summary>Mais opções <span>Horário, referência, duração real e plano</span></summary>
+              <div class="activity-extra-fields">
+                <label>
+                  Horário <span class="optional">(opcional)</span>
+                  <input type="time" name="start_time" [(ngModel)]="form.start_time" />
+                </label>
+                <label>
+                  Unidade ou lição <span class="optional">(opcional)</span>
+                  <input type="text" name="lesson_reference" [(ngModel)]="form.lesson_reference" maxlength="160" placeholder="Ex.: Unidade 3, lição 2" />
+                </label>
+                <label>
+                  Duração real em minutos <span class="optional">(opcional)</span>
+                  <input type="number" name="actual_duration_minutes" [(ngModel)]="form.actual_duration_minutes" min="1" max="1440" placeholder="Registrar depois" />
+                </label>
+                <label>
+                  Plano <span class="optional">(opcional)</span>
+                  <input type="text" name="plan_name" [(ngModel)]="form.plan_name" maxlength="120" placeholder="Ex.: Rotina semanal" />
+                </label>
+              </div>
+            </details>
             @if (formError) {
               <p class="form-error" role="alert">{{ formError }}</p>
             }

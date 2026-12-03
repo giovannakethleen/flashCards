@@ -104,6 +104,12 @@ app-study-plan {
     color: #fde68a;
   }
 
+  .month-activity.type-ef_review,
+  .week-activity.type-ef_review {
+    background: rgba(45, 212, 191, 0.14);
+    color: #99f6e4;
+  }
+
   .month-activity.status-completed,
   .week-activity.status-completed {
     opacity: 0.54;

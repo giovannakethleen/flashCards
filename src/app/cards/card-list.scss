@@ -210,7 +210,8 @@
     }
 
     .item-pronunciation {
-      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
       min-width: 0;
     }
 
@@ -325,6 +326,7 @@
       grid-column: 2;
       grid-row: 1;
       margin: 0 0 0 0.75rem;
+      justify-content: flex-end;
     }
 
     .editor {
@@ -336,6 +338,9 @@
       min-height: 42px;
       padding: 0.55rem;
     }
+
+    .item-actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .source-chip { max-width: 180px; padding: .2rem .55rem; border: 1px solid rgba(56,189,248,.24); border-radius: 999px; background: rgba(56,189,248,.1); color: #bae6fd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .pagination {
       display: flex;
@@ -429,7 +434,6 @@
       }
 
       .item-head,
-      .item-actions,
       .item-pronunciation,
       .editor {
         grid-column: 1 / -1;
@@ -440,8 +444,14 @@
       .phrase { font-size: 1.05rem; line-height: 1.45; overflow-wrap: anywhere; }
 
       .item-actions {
-        display: contents;
+        grid-column: 1 / -1;
+        grid-row: auto;
+        display: flex;
+        justify-content: flex-end;
+        margin: 0;
       }
+
+      .item-pronunciation { grid-column: auto; }
 
       .item-actions button {
         width: 100%;

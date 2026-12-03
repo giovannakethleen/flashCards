@@ -8,7 +8,8 @@ create table if not exists public.study_plan_activities (
       'flashcard_review',
       'watch_video',
       'write_english',
-      'conversation_class'
+      'conversation_class',
+      'ef_review'
     )
   ),
   starts_on date not null,

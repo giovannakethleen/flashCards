@@ -231,8 +231,22 @@ export class CardListComponent implements OnInit {
       travel: 'Viagem',
       work: 'Trabalho',
       food: 'Comida',
+      listening: 'Escuta',
+      speaking: 'Conversação',
+      reading: 'Leitura',
+      writing: 'Escrita',
+      grammar: 'Gramática',
+      pronunciation: 'Pronúncia',
+      travel_vocabulary: 'Vocabulário de viagem',
+      daily_life: 'Vida cotidiana',
     };
-    return labels[category.toLocaleLowerCase()] ?? category.trim().toLocaleLowerCase();
+    const normalized = category.trim().toLocaleLowerCase().replace(/[\s-]+/g, '_');
+    return labels[normalized] ?? normalized.replace(/_/g, ' ');
+  }
+
+  sourceLabel(source: string) {
+    const trimmed = source.trim();
+    return trimmed.length > 28 ? `${trimmed.slice(0, 25).trimEnd()}…` : trimmed;
   }
 
   levelLabel(level: string) {

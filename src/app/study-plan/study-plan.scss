@@ -19,10 +19,15 @@
 .template-weekdays button { min-width: 44px; min-height: 36px; border: 1px solid #38506e; border-radius: 8px; padding: 5px 8px; background: #15243a; color: #b8c9dd; font: inherit; cursor: pointer; }
 .template-weekdays button.active { background: #124e63; color: #a5f0ff; }
 .template-rule > .text-button { min-height: 36px; padding: 6px 10px; border: 1px solid #673b4a; border-radius: 8px; color: #fda4af; cursor: pointer; }
-.weekly-template > .secondary-button,
-.weekly-template > .primary-button { justify-self: start; min-height: 38px; }
+.weekly-template-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.weekly-template-heading h2 { margin: 0; }
+.weekly-template-heading p { margin: 6px 0 0; }
+.weekly-template-content { display: grid; gap: 12px; }
+.weekly-template-content > .secondary-button,
+.weekly-template-content > .primary-button { justify-self: start; min-height: 38px; }
 .course-milestone { display: block; margin-top: 4px; padding: 3px 5px; border-radius: 6px; background: #164e63; color: #9cecff; font-size: .72rem; }
 .activity-complete { display: inline-flex; align-items: center; gap: 6px; }
+.activity-complete input { width: 21px; height: 21px; min-height: 21px; accent-color: #17c5e1; cursor: pointer; }
 .activity-menu-wrap { position: relative; }
 .activity-menu-button { border: 1px solid #38506e; border-radius: 8px; background: #15243a; color: #dce9fb; font-size: 1.2rem; cursor: pointer; }
 .activity-menu { position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: grid; min-width: 110px; padding: 5px; border: 1px solid #38506e; border-radius: 9px; background: #111b2d; box-shadow: 0 8px 24px #0008; }

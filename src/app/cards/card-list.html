@@ -168,7 +168,7 @@
                         {{ learningStateLabel(card) }}
                       </span>
                       @if (card.source) {
-                        <span>Origem: {{ card.source }}</span>
+                        <span class="source-chip" [title]="card.source">{{ sourceLabel(card.source) }}</span>
                       }
                       @if (card.level) {
                         <span>{{ levelLabel(card.level) }}</span>
@@ -180,15 +180,8 @@
                     </div>
                   </div>
                   <div class="item-actions">
-                    <button
-                      type="button"
-                      class="secondary"
-                      (click)="speakEnglish(card.english_text)"
-                      [disabled]="!speech.isSupported"
-                      aria-label="Ouvir frase em inglês"
-                      title="Ouvir frase em inglês"
-                    >
-                      🔊
+                    <button type="button" class="secondary" (click)="speakEnglish(card.english_text)" [disabled]="!speech.isSupported" aria-label="Ouvir frase em inglês" title="Ouvir frase em inglês">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
                     </button>
                     <button
                       type="button"
@@ -199,16 +192,15 @@
                       [attr.title]="isTranslationVisible(card.id) ? 'Ocultar tradução' : 'Mostrar tradução'"
                       (click)="toggleTranslation(card.id)"
                     >
-                      &#128065;
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                     <button type="button" class="secondary" (click)="startEdit(card)" aria-label="Editar cartão" title="Editar cartão">
-                      ✎
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"/><path d="M13.5 5.5 18.5 10.5"/></svg>
                     </button>
                     <button type="button" class="danger" (click)="requestDelete(card)" aria-label="Excluir cartão" title="Excluir cartão">
-                      🗑
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/></svg>
                     </button>
-                  </div>
-                  <div class="item-pronunciation">
+                    <div class="item-pronunciation">
                     @defer (on interaction) {
                       <app-pronunciation-practice
                         [referenceText]="card.english_text"
@@ -217,9 +209,10 @@
                       />
                     } @placeholder {
                       <button type="button" class="secondary practice-trigger" aria-label="Praticar pronúncia" title="Praticar pronúncia">
-                        🎙
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
                       </button>
                     }
+                  </div>
                   </div>
                 }
               </article>

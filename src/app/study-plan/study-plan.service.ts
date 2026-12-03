@@ -4,7 +4,7 @@ import { AuthService } from '../core/auth.service';
 import { getSupabaseClient } from '../core/supabase';
 
 export type StudyActivityType =
-  'study_lesson' | 'flashcard_review' | 'watch_video' | 'write_english' | 'conversation_class';
+  'study_lesson' | 'flashcard_review' | 'watch_video' | 'write_english' | 'conversation_class' | 'ef_review';
 
 export type StudyActivityStatus = 'planned' | 'completed' | 'postponed' | 'skipped' | 'unrecorded';
 
@@ -81,6 +81,22 @@ export class StudyPlanService {
     }
 
     return (data ?? []) as StudyActivity[];
+  }
+
+  async listActivityTitles(): Promise<string[]> {
+    const client = this.getClient();
+    const user = this.getCurrentUser();
+    const { data, error } = await client
+      .from('study_plan_activities')
+      .select('title')
+      .eq('user_id', user.id)
+      .order('title');
+
+    if (error) {
+      throw new Error(error.message || 'Não foi possível carregar as sugestões de atividades.');
+    }
+
+    return [...new Set((data ?? []).map((row) => row.title).filter((title): title is string => !!title?.trim()))];
   }
 
   async listScheduledReviews(startDate: Date, endDateExclusive: Date): Promise<ScheduledReview[]> {
@@ -217,6 +233,23 @@ export class StudyPlanService {
 
     if (error) {
       throw new Error(error.message || 'Não foi possível salvar a atividade.');
+    }
+  }
+
+  async saveActivities(inputs: StudyActivityInput[]): Promise<void> {
+    if (!inputs.length) return;
+    const client = this.getClient();
+    const user = this.getCurrentUser();
+    const { error } = await client.from('study_plan_activities').insert(
+      inputs.map((input) => ({
+        ...input,
+        user_id: user.id,
+        updated_at: new Date().toISOString(),
+      })),
+    );
+
+    if (error) {
+      throw new Error(error.message || 'Não foi possível salvar as atividades da semana.');
     }
   }
 

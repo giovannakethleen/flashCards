@@ -40,6 +40,15 @@ export class TranslationService {
 
     if (error) {
       if (error instanceof Error && 'context' in error && error.context instanceof Response) {
+        let detail = '';
+        try {
+          const payload: unknown = await error.context.clone().json();
+          if (isRecord(payload) && typeof payload['detail'] === 'string') {
+            detail = payload['detail'].trim();
+          }
+        } catch {
+          // Keep the status-based fallback when the function has no JSON body.
+        }
         if (error.context.status === 401) {
           throw new Error('Sua sessão expirou. Entre novamente para traduzir.');
         }
@@ -49,10 +58,12 @@ export class TranslationService {
           );
         }
         if (error.context.status === 503) {
+          if (detail) throw new Error(`Tradução indisponível: ${detail}`);
           throw new Error(
             'A tradução automática está indisponível ou não foi configurada. Você ainda pode escrever a tradução manualmente.',
           );
         }
+        if (detail) throw new Error(`Falha na tradução: ${detail}`);
       }
       throw new Error('Não foi possível traduzir a frase. Tente novamente mais tarde.');
     }

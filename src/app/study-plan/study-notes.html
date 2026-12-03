@@ -47,7 +47,7 @@
                   >
                     <strong>{{ note.title || 'Sem título' }}</strong>
                     <span>{{ note.content || 'Nota vazia' }}</span>
-                    @if (note.tags?.length) { <small>{{ note.tags.join(' · ') }}</small> }
+                    @if (note.tags.length) { <small>{{ note.tags.join(' · ') }}</small> }
                     <small>{{ formatNoteDate(note.updated_at) }}</small>
                   </button>
                 }
@@ -76,7 +76,7 @@
                   <button type="submit" class="secondary-button">Adicionar</button>
                 </form>
                 <div class="note-tag-chips">
-                  @for (tag of selectedNote.tags ?? []; track tag) {
+                  @for (tag of selectedNote.tags; track tag) {
                     <button type="button" (click)="removeNoteTag(tag)" [attr.aria-label]="'Remover tag ' + tag">{{ tag }} ×</button>
                   }
                 </div>

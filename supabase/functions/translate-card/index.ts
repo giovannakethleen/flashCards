@@ -77,24 +77,6 @@ function positiveInteger(
   return Number.isInteger(parsed) && parsed > 0 && parsed <= maximum ? parsed : null;
 }
 
-function decodeHtmlEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, code: string) => {
-    const normalized = code.toLowerCase();
-    if (normalized === 'amp') return '&';
-    if (normalized === 'lt') return '<';
-    if (normalized === 'gt') return '>';
-    if (normalized === 'quot') return '"';
-    if (normalized === 'apos') return "'";
-
-    const codePoint = normalized.startsWith('#x')
-      ? Number.parseInt(normalized.slice(2), 16)
-      : Number.parseInt(normalized.slice(1), 10);
-    return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
-      ? String.fromCodePoint(codePoint)
-      : entity;
-  });
-}
-
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -124,11 +106,15 @@ Deno.serve(async (request) => {
     return response({ error: 'authentication_required' }, 401);
   }
 
-  if (Deno.env.get('GOOGLE_TRANSLATION_ENABLED') !== 'true') {
+  if (
+    Deno.env.get('GEMINI_TRANSLATION_ENABLED') !== 'true' &&
+    Deno.env.get('GOOGLE_TRANSLATION_ENABLED') !== 'true'
+  ) {
     return response({ error: 'translation_not_configured' }, 503);
   }
 
-  const apiKey = Deno.env.get('GOOGLE_TRANSLATION_API_KEY');
+  const apiKey = Deno.env.get('GEMINI_API_KEY') ?? Deno.env.get('GOOGLE_TRANSLATION_API_KEY');
+  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const monthlyCharacterLimit = positiveInteger(
     Deno.env.get('TRANSLATION_MONTHLY_CHARACTER_LIMIT'),
@@ -193,48 +179,66 @@ Deno.serve(async (request) => {
     return response({ error: 'translation_limit_reached' }, 429);
   }
 
-  let googleResponse: Response;
+  let geminiResponse: Response;
   try {
-    googleResponse = await fetch('https://translation.googleapis.com/language/translate/v2', {
+    geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        q: text,
-        source: 'en',
-        target: 'pt-BR',
-        format: 'text',
+        systemInstruction: {
+          parts: [{ text: 'Traduza o texto recebido para português brasileiro natural. Preserve o sentido e a formatação. Responda somente com a tradução, sem aspas, explicações ou comentários.' }],
+        },
+        contents: [{ role: 'user', parts: [{ text }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 512 },
       }),
       signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
-    return response({ error: 'translation_service_unavailable' }, 502);
+      },
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Falha de conexão com o Gemini.';
+    return response({ error: 'translation_service_unavailable', detail }, 502);
   }
 
-  if (!googleResponse.ok) {
-    return response({ error: 'translation_service_unavailable' }, 502);
-  }
-
-  let googlePayload: unknown;
+  let geminiPayload: unknown;
   try {
-    googlePayload = await googleResponse.json();
+    geminiPayload = await geminiResponse.json();
   } catch {
-    return response({ error: 'translation_service_unavailable' }, 502);
+    return response({ error: 'translation_service_unavailable', detail: `Gemini respondeu com HTTP ${geminiResponse.status} e conteúdo inválido.` }, 502);
   }
 
-  const data =
-    isRecord(googlePayload) && isRecord(googlePayload['data']) ? googlePayload['data'] : null;
-  const translations = data && Array.isArray(data['translations']) ? data['translations'] : [];
-  const translation =
-    translations.length > 0 &&
-    isRecord(translations[0]) &&
-    typeof translations[0]['translatedText'] === 'string'
-      ? decodeHtmlEntities(translations[0]['translatedText'])
-      : '';
+  if (!geminiResponse.ok) {
+    const upstreamError = isRecord(geminiPayload) && isRecord(geminiPayload['error'])
+      ? geminiPayload['error']
+      : null;
+    const detail = upstreamError && typeof upstreamError['message'] === 'string'
+      ? upstreamError['message'].slice(0, 400)
+      : `Gemini respondeu com HTTP ${geminiResponse.status}.`;
+    return response({ error: 'translation_service_unavailable', detail }, 502);
+  }
+
+  const candidates = isRecord(geminiPayload) && Array.isArray(geminiPayload['candidates'])
+    ? geminiPayload['candidates']
+    : [];
+  const firstCandidate = candidates[0];
+  const content = isRecord(firstCandidate) && isRecord(firstCandidate['content'])
+    ? firstCandidate['content']
+    : null;
+  const parts = content && Array.isArray(content['parts']) ? content['parts'] : [];
+  const translation = parts
+    .filter(isRecord)
+    .map((part) => typeof part['text'] === 'string' ? part['text'] : '')
+    .join('')
+    .trim();
   if (!translation) {
-    return response({ error: 'translation_service_unavailable' }, 502);
+    const promptFeedback = isRecord(geminiPayload) && isRecord(geminiPayload['promptFeedback'])
+      ? geminiPayload['promptFeedback']
+      : null;
+    const detail = promptFeedback && typeof promptFeedback['blockReason'] === 'string'
+      ? `Gemini bloqueou a tradução: ${promptFeedback['blockReason']}.`
+      : 'Gemini não retornou texto de tradução.';
+    return response({ error: 'translation_service_unavailable', detail }, 502);
   }
 
   const charactersUsed = reservation['characters_used'];
