@@ -1,6 +1,8 @@
 :host { display: block; }
 
 .course-wrap { display: grid; gap: 16px; color: #e5efff; }
+.goal-content { display: grid; gap: 16px; }
+.goal-content[hidden] { display: none; }
 .time-card { order: -1; }
 .course-heading, .time-card, .level-card, .course-summary article {
   padding: 18px; border: 1px solid #263754; border-radius: 16px; background: #111b2d;
