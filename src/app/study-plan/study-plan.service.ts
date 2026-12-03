@@ -18,6 +18,7 @@ export interface StudyActivity {
   actual_duration_minutes: number | null;
   lesson_reference: string | null;
   plan_name: string | null;
+  course_lesson_id?: string | null;
   status: StudyActivityStatus;
 }
 
@@ -67,7 +68,7 @@ export class StudyPlanService {
     const { data, error } = await client
       .from('study_plan_activities')
       .select(
-        'id, title, activity_type, starts_on, start_time, duration_minutes, actual_duration_minutes, lesson_reference, plan_name, status',
+        'id, title, activity_type, starts_on, start_time, duration_minutes, actual_duration_minutes, lesson_reference, plan_name, status, course_lesson_id',
       )
       .eq('user_id', user.id)
       .gte('starts_on', startDate)
@@ -287,6 +288,26 @@ export class StudyPlanService {
     if (error) {
       throw new Error(error.message || 'Não foi possível atualizar o status da atividade.');
     }
+  }
+
+  async setLessonActivityStatus(activity: StudyActivity, status: StudyActivityStatus): Promise<void> {
+    if (activity.activity_type === 'study_lesson' && status === 'completed' && !activity.course_lesson_id) {
+      throw new Error('Vincule esta atividade a uma lição do curso antes de concluí-la.');
+    }
+    if (!activity.course_lesson_id || status === 'completed') {
+      if (status === 'completed' && activity.course_lesson_id) {
+        const { error } = await this.getClient().rpc('complete_lesson', { p_lesson_id: activity.course_lesson_id });
+        if (error) throw new Error(error.message);
+        return;
+      }
+      await this.updateStatus(activity.id, status);
+      return;
+    }
+    if (activity.status === 'completed') {
+      const { error } = await this.getClient().rpc('uncomplete_lesson', { p_lesson_id: activity.course_lesson_id });
+      if (error) throw new Error(error.message);
+    }
+    await this.updateStatus(activity.id, status);
   }
 
   async deleteActivity(activityId: string): Promise<void> {
