@@ -21,9 +21,6 @@ Os dados dos cartões e das atividades ficam no Supabase. Tradução automática
 | JavaScript (ES modules) | Script Node.js que gera a configuração do Supabase para o build |
 | Deno | Runtime das Supabase Edge Functions; dependências e aliases estão em `supabase/functions/deno.json` |
 | JSON | Configurações do Angular, TypeScript, PWA, variáveis de exemplo e dados de cartões |
-| YAML | Compose e manifesto de deployment/service do Kubernetes |
-| Dockerfile | Build multi-stage da aplicação e imagem de execução com Nginx |
-| Nginx | Servidor dos arquivos estáticos e fallback das rotas Angular |
 | Markdown | Documentação do projeto |
 
 ### Principais dependências
@@ -63,11 +60,6 @@ Os dados dos cartões e das atividades ficam no Supabase. Tradução automática
 ├── supabase/
 │   ├── *.sql               Tabelas, políticas, funções e migrações SQL
 │   └── functions/          Edge Functions
-├── kubernetes/
-│   └── deployment.yaml     Deployment e Service de exemplo
-├── Dockerfile
-├── docker-compose.yml
-├── nginx.conf
 ├── netlify.toml
 └── angular.json
 ```
@@ -167,9 +159,6 @@ Comandos disponíveis:
 
 - **Angular:** `angular.json` define `src/main.ts` como entrada, SCSS como linguagem de estilo e limites de tamanho para o build de produção. O Service Worker é ativado fora do modo de desenvolvimento.
 - **Netlify:** `netlify.toml` define `npm run build`, publica `dist/flashcards/browser` e reescreve rotas para `index.html`. As variáveis necessárias devem ser definidas na configuração do site antes do deploy.
-- **Docker:** o `Dockerfile` executa `npm ci` e o build em Node 20 Alpine; a imagem final usa Nginx Alpine para servir `dist/flashcards/browser`. O `docker-compose.yml` publica a aplicação na porta local `4200`.
-- **Nginx:** `nginx.conf` usa `index.html` como fallback para rotas do Angular.
-- **Kubernetes:** `kubernetes/deployment.yaml` contém exemplos de Deployment (uma réplica) e Service. A imagem está indicada como `flashcards-app:local`; deve existir no cluster local ou ser substituída pela imagem publicada.
 
 ## Qualidade e testes
 
