@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 
 import { AuthService } from './auth.service';
 import { WorkspaceTopbarComponent } from './workspace-topbar';
+import { features } from './features';
 
 @Component({
   selector: 'app-workspace-shell',
@@ -12,6 +13,7 @@ import { WorkspaceTopbarComponent } from './workspace-topbar';
   styleUrl: './workspace-shell.scss',
 })
 export class WorkspaceShellComponent {
+  readonly features = features;
   signOutError = '';
   mobileMenuOpen = false;
 

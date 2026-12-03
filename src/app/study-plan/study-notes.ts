@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { FlashcardGenerationService } from '../core/flashcard-generation.service';
+import { features } from '../core/features';
 import { StudyPlanService, type StudyNote } from './study-plan.service';
 
 @Component({
@@ -13,6 +14,7 @@ import { StudyPlanService, type StudyNote } from './study-plan.service';
   styleUrl: './study-notes.scss',
 })
 export class StudyNotesComponent implements OnInit, OnDestroy {
+  readonly features = features;
   notes: StudyNote[] = [];
   selectedNote: StudyNote | null = null;
   noteSearch = '';

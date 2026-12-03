@@ -2,3 +2,29 @@
 @use './study-plan-calendar';
 @use './study-plan-notes';
 @use './study-plan-activity-layout';
+.course-strip, .weekly-template { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 14px 0; padding: 16px; border: 1px solid #263754; border-radius: 14px; background: #111b2d; color: #e5efff; }
+.course-strip > div { display: grid; gap: 4px; }
+.course-strip span, .weekly-template p { color: #9fb2cb; }
+.course-strip-progress { min-width: 170px; flex: 1; }
+.course-strip .progress-track { height: 8px; overflow: hidden; border-radius: 8px; background: #263754; }
+.course-strip .progress-track i { display: block; height: 100%; background: #16bfe3; }
+.weekly-template { display: grid; }
+.template-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.template-rule > select,
+.template-rule > label input { min-height: 38px; padding: 7px 10px; border: 1px solid #38506e; border-radius: 8px; background: #0b1220; color: #e5efff; color-scheme: dark; font: inherit; }
+.template-rule > select { min-width: 180px; }
+.template-rule > label { display: inline-flex; align-items: center; gap: 8px; color: #b8c9dd; font-size: .8rem; }
+.template-rule > label input { width: 88px; }
+.template-weekdays { display: flex; gap: 4px; }
+.template-weekdays button { min-width: 44px; min-height: 36px; border: 1px solid #38506e; border-radius: 8px; padding: 5px 8px; background: #15243a; color: #b8c9dd; font: inherit; cursor: pointer; }
+.template-weekdays button.active { background: #124e63; color: #a5f0ff; }
+.template-rule > .text-button { min-height: 36px; padding: 6px 10px; border: 1px solid #673b4a; border-radius: 8px; color: #fda4af; cursor: pointer; }
+.weekly-template > .secondary-button,
+.weekly-template > .primary-button { justify-self: start; min-height: 38px; }
+.course-milestone { display: block; margin-top: 4px; padding: 3px 5px; border-radius: 6px; background: #164e63; color: #9cecff; font-size: .72rem; }
+.activity-complete { display: inline-flex; align-items: center; gap: 6px; }
+.activity-menu-wrap { position: relative; }
+.activity-menu-button { border: 1px solid #38506e; border-radius: 8px; background: #15243a; color: #dce9fb; font-size: 1.2rem; cursor: pointer; }
+.activity-menu { position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: grid; min-width: 110px; padding: 5px; border: 1px solid #38506e; border-radius: 9px; background: #111b2d; box-shadow: 0 8px 24px #0008; }
+.activity-menu[hidden] { display: none; }
+.activity-menu button { padding: 8px; border: 0; background: transparent; color: #dce9fb; text-align: left; cursor: pointer; }

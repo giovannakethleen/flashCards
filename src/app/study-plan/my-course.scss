@@ -1,0 +1,84 @@
+:host { display: block; }
+
+.course-wrap { display: grid; gap: 16px; color: #e5efff; }
+.time-card { order: -1; }
+.course-heading, .time-card, .level-card, .course-summary article {
+  padding: 18px; border: 1px solid #263754; border-radius: 16px; background: #111b2d;
+}
+.goal-card { padding: 18px; border: 1px solid #174b62; border-radius: 16px; background: linear-gradient(135deg, #102537, #111b2d); }
+.goal-card h2 { margin: 6px 0 10px; font-size: 1.2rem; }
+.goal-card p, .goal-card small { color: #b4c7dc; }
+.practice-tip { display: grid; gap: 5px; margin: 14px 0; padding: 12px; border-left: 3px solid #18bdda; border-radius: 8px; background: #0c1a2a; color: #b6c8dc; font-size: .86rem; line-height: 1.45; }
+.practice-tip strong { color: #dff5ff; }
+.course-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.course-heading label, .goal-settings label, .course-tools label { display: grid; gap: 6px; color: #aabbd1; font-size: .87rem; }
+.course-wrap input, .course-wrap select {
+  min-height: 42px; padding: 9px 11px; border: 1px solid #314561; border-radius: 9px; background: #0b1423; color: #e5efff; font: inherit;
+}
+.time-card-heading, .metric-label, .level-toggle, .lesson-row, .next-lesson-action {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.time-card-heading { margin-bottom: 14px; }
+.time-card-heading h2 { margin: 2px 0; font-size: 1.25rem; }
+.eyebrow { margin: 0; color: #8fa6c1; font-size: .72rem; letter-spacing: .08em; }
+.gear-button { width: 42px; height: 42px; border: 1px solid #314561; border-radius: 10px; background: #17243a; color: #79ddf5; font-size: 1.2rem; cursor: pointer; }
+.goal-settings { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 16px; padding: 14px; border-radius: 12px; background: #0c1627; }
+.goal-settings label { min-width: 160px; }
+.time-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.metric-label { margin-bottom: 7px; font-size: .9rem; }
+.metric-label strong { color: #d6e8fa; font-variant-numeric: tabular-nums; }
+.full-bar, .progress-track { width: 100%; height: 11px; overflow: hidden; border-radius: 99px; background: #263754; }
+.full-bar i, .progress-track span { display: block; height: 100%; border-radius: inherit; background: #15bfdf; transition: width .2s ease; }
+.full-bar i[data-state='complete'] { background: #32c988; }
+.full-bar i[data-state='low'] { background: #f0a64d; }
+.full-bar i.weekly-fill { background: #6687ff; }
+.time-card small { display: block; margin-top: 5px; color: #90a5bf; font-size: .78rem; }
+.time-totals { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 14px 0; color: #b8c9dd; font-size: .88rem; }
+.category-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; }
+.category-item { padding-top: 10px; border-top: 1px solid #263754; }
+.course-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #263754; }
+.course-tools label { min-width: 140px; }
+.course-tools .notes-field { flex: 1 1 180px; }
+.course-tools button, .next-lesson-action button, .debt-card button, .ai-cards-button {
+  min-height: 42px; padding: 9px 13px; border: 0; border-radius: 9px; background: #087da8; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.course-tools button:disabled, button:disabled { opacity: .55; cursor: not-allowed; }
+.minute-shortcuts { display: flex; gap: 5px; }
+.minute-shortcuts button { min-width: 42px; padding: 8px; border: 1px solid #314561; background: #17243a; }
+.minute-shortcuts button.selected { border-color: #25c8e4; background: #123d54; color: #a9f2ff; }
+.course-tools .timer-button { border: 1px solid #26bdd9; background: transparent; color: #8aeaff; }
+.course-tools .timer-active { background: #4b2a2a; border-color: #f17870; color: #ffc2bb; }
+.course-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.course-summary article { display: grid; gap: 5px; }
+.course-summary strong { color: #67d9ff; font-size: 1.45rem; }
+.course-summary span, .course-error { color: #9fb2cb; }
+.debt-card p { color: #aebed2; }
+.debt-items { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.debt-items span { padding: 7px 9px; border-radius: 8px; background: #1a2a41; color: #c5d7eb; font-size: .85rem; }
+.debt-card small { display: block; margin-top: 8px; color: #90a5bf; }
+.next-lesson-action { padding: 13px 16px; border: 1px solid #15506a; border-radius: 12px; background: #0c2637; }
+.next-lesson-action span { color: #a7d8e7; }
+.level-card { padding: 0 16px; }
+.level-toggle { width: 100%; min-height: 68px; padding: 12px 2px; border: 0; background: transparent; color: #e5efff; text-align: left; cursor: pointer; }
+.level-toggle > span:first-child { display: grid; gap: 4px; }
+.level-toggle small { color: #91a6c0; }
+.level-toggle > span:last-child { color: #5ed5ee; font-size: 1.35rem; }
+.level-card > .progress-track { margin: 0 0 12px; }
+.unit-section { padding: 10px 0; border-top: 1px solid #263754; }
+.unit-section h3 { margin: 2px 0 8px; color: #a9c5dc; font-size: .9rem; font-weight: 600; }
+.lesson-row { min-height: 54px; padding: 4px 8px; border-radius: 10px; }
+.lesson-row.next-lesson { background: #102d40; box-shadow: inset 3px 0 #20c9e7; }
+.lesson-check { display: flex; flex: 1; align-items: center; gap: 12px; min-height: 50px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.lesson-check:hover { background: #182941; }
+.lesson-check input { width: 21px; height: 21px; min-height: 21px; accent-color: #17c5e1; cursor: pointer; }
+.lesson-check em { margin-left: 8px; color: #6de2f6; font-size: .75rem; font-style: normal; }
+.ai-cards-button { min-height: 35px; padding: 7px 10px; font-size: .8rem; }
+.course-error { padding: 12px; border-radius: 10px; background: #3b2028; }
+
+@media (max-width: 720px) {
+  .time-metrics, .category-list { grid-template-columns: 1fr; }
+  .course-summary { grid-template-columns: 1fr; }
+  .time-totals { flex-direction: column; }
+  .lesson-row { align-items: stretch; flex-direction: column; }
+  .ai-cards-button { margin: 0 8px 8px; }
+}

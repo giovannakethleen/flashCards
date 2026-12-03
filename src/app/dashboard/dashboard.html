@@ -69,6 +69,15 @@
         </button>
       </section>
 
+      <section class="overview" aria-label="Tempo de estudo">
+        <app-my-course [showTimeTracking]="true" />
+      </section>
+
+      <section class="overview" aria-label="Meta do curso EF">
+        <div class="section-title"><div><h2>Meta do curso EF</h2><p>Acompanhe seu progresso até o intercâmbio.</p></div></div>
+        <app-course-dashboard />
+      </section>
+
       @if (statsError) {
         <div class="status-box error" role="alert">
           <span>{{ statsError }}</span>

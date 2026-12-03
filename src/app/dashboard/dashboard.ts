@@ -3,10 +3,13 @@ import { Router } from '@angular/router';
 
 import { CardService, type DailyActivity, type LearningInsights } from '../cards/card.service';
 import { CardBackupService } from '../cards/card-backup.service';
+import { CourseDashboardComponent } from '../study-plan/course-dashboard';
+import { MyCourseComponent } from '../study-plan/my-course';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
+  imports: [CourseDashboardComponent, MyCourseComponent],
   templateUrl: './dashboard.html',
 })
 export class DashboardComponent implements OnInit {
@@ -114,7 +117,7 @@ export class DashboardComponent implements OnInit {
   }
 
   goToStudyPlan() {
-    void this.router.navigate(['/study-plan']);
+    void this.router.navigate(['/plano']);
   }
 
   async loadStats() {

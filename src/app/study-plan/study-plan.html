@@ -3,18 +3,12 @@
       <header class="page-heading">
         <div>
           <p class="eyebrow">ORGANIZE SEU APRENDIZADO</p>
-          <h1>{{ activeTab === 'calendar' ? 'Calendário de estudos' : 'Notas de estudo' }}</h1>
-          <p class="intro">
-            {{
-              activePlanName || 'Planeje suas sessões e acompanhe as revisões que estão chegando.'
-            }}
-          </p>
+          <h1>Plano</h1>
+          <p class="intro">Organize suas sessões, lições e revisões.</p>
         </div>
-        @if (activeTab === 'calendar') {
         <button type="button" class="primary-button add-top" (click)="openNewActivity()">
           <span aria-hidden="true">＋</span> Nova atividade
         </button>
-        }
       </header>
 
       @if (errorMessage) {
@@ -24,44 +18,30 @@
         </div>
       }
 
-      @if (activeTab === 'calendar') {
-      <section class="plan-generator" aria-label="Criar plano mensal">
-        <p class="plan-guidance">
-          Meta orientativa: cerca de 3h a 3h30 por dia, incluindo o curso. Ajuste, adie ou remova
-          atividades sem restrições.
-        </p>
-        <label>
-          Nome do plano
-          <input
-            type="text"
-            [(ngModel)]="planName"
-            [ngModelOptions]="{ standalone: true }"
-            maxlength="120"
-          />
-        </label>
-        <label>
-          Mês do calendário
-          <input type="month" [(ngModel)]="planMonth" [ngModelOptions]="{ standalone: true }" />
-        </label>
-        <button
-          type="button"
-          class="secondary-button"
-          (click)="generateMonthlyPlan()"
-          [disabled]="generatingPlan || deletingPlan || !planName.trim() || !planMonth"
-        >
-          {{ generatingPlan ? 'Criando plano...' : 'Criar plano mensal' }}
-        </button>
-        <button
-          type="button"
-          class="secondary-button delete-plan-button"
-          (click)="deleteMonthlyPlan()"
-          [disabled]="generatingPlan || deletingPlan || !planName.trim() || !planMonth"
-        >
-          {{ deletingPlan ? 'Excluindo plano...' : 'Excluir plano deste mês' }}
-        </button>
-        @if (planMessage) {
-          <p class="plan-message" role="status">{{ planMessage }}</p>
+      <section class="course-strip" aria-label="Progresso do curso">
+        <div><span>Nível atual</span><strong>Nível {{ currentCourseLevel }}</strong></div>
+        <div class="course-strip-progress"><span>Progresso · {{ completedCourseLessons }} / 120 lições</span><div class="progress-track"><i [style.width.%]="courseProgressPercent"></i></div></div>
+        <div class="next-course-lesson"><span>Próxima lição</span><strong>{{ nextCourseLesson ? courseLessonName(nextCourseLesson) : 'Meta concluída' }}</strong></div>
+        @if (nextCourseLesson) { <button type="button" class="secondary-button" (click)="completeCourseLesson(nextCourseLesson)">Concluir</button> }
+        <button type="button" class="secondary-button" (click)="courseExpanded = !courseExpanded">{{ courseExpanded ? 'Ocultar curso' : 'Ver curso' }}</button>
+      </section>
+      @if (courseExpanded) { <app-my-course (lessonChanged)="onCourseLessonChanged()" /> }
+
+      <section class="weekly-template" aria-label="Modelo semanal">
+        <div><h2>Modelo semanal</h2><p>Atividades fixas para preencher somente os dias ainda vazios.</p></div>
+        @for (rule of weeklyTemplate; track $index) {
+          <div class="template-rule">
+            <select [(ngModel)]="rule.activity_type" [ngModelOptions]="{standalone:true}" aria-label="Tipo de atividade">
+              @for (type of activityTypes; track type.value) { @if (type.value !== 'study_lesson') { <option [value]="type.value">{{ type.label }}</option> } }
+            </select>
+            <label>Duração <input type="number" min="1" max="1440" [(ngModel)]="rule.duration_minutes" [ngModelOptions]="{standalone:true}"> min</label>
+            <div class="template-weekdays">@for (day of [1,2,3,4,5,6,0]; track day) { <button type="button" [class.active]="rule.days.includes(day)" (click)="toggleTemplateDay(rule, day)">{{ weekdayNames[day] }}</button> }</div>
+            <button type="button" class="text-button" (click)="weeklyTemplate.splice($index,1)" aria-label="Remover atividade">Remover</button>
+          </div>
         }
+        <button type="button" class="secondary-button" (click)="weeklyTemplate.push({activity_type:'watch_video',duration_minutes:30,days:[1,3,5]})">Adicionar atividade</button>
+        <button type="button" class="primary-button" (click)="saveWeeklyTemplate()">Salvar modelo e preencher 14 dias</button>
+        @if (templateMessage) { <p role="status">{{ templateMessage }}</p> }
       </section>
 
       <section class="calendar-panel" aria-label="Calendário do plano de estudos">
@@ -143,6 +123,7 @@
                     (click)="selectDate(day.date)"
                   >
                     <span class="day-number">{{ day.dayNumber }}</span>
+                    @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Nível {{ milestone.level }} concluído</span> }
                     <span class="day-items">
                       @for (activity of activitiesOn(day.date).slice(0, 2); track activity.id) {
                         <span
@@ -154,7 +135,7 @@
                             activity.activity_type
                           "
                         >
-                          {{ activity.title }} · {{ activity.duration_minutes ?? '—' }}m
+                          {{ activityTitle(activity) }} · {{ activity.duration_minutes ?? '—' }}m
                         </span>
                       }
                       @if (activitiesOn(day.date).length > 2) {
@@ -203,6 +184,7 @@
               >
                 <span class="week-day-name">{{ weekdayLong(day.date) }}</span>
                 <strong>{{ day.dayNumber }}</strong>
+                @for (milestone of milestonesOn(day.date); track milestone.level) { <span class="course-milestone">Nível {{ milestone.level }} concluído</span> }
                 <span class="week-items">
                   @for (activity of activitiesOn(day.date).slice(0, 3); track activity.id) {
                     <span
@@ -217,7 +199,7 @@
                       (dragstart)="startActivityDrag($event, activity)"
                     >
                       {{ activity.start_time ? activity.start_time.slice(0, 5) + ' · ' : ''
-                      }}{{ activity.title }} · {{ activity.duration_minutes ?? '—' }}m
+                      }}{{ activityTitle(activity) }} · {{ activity.duration_minutes ?? '—' }}m
                     </span>
                   }
                   @if (activitiesOn(day.date).length > 3) {
@@ -244,6 +226,7 @@
         } @else {
           <div class="day-overview">
             <span class="day-overview-name">{{ formatDateLabel(selectedDate) }}</span>
+            @for (milestone of milestonesOn(selectedDate); track milestone.level) { <span class="course-milestone">Meta: concluir nível {{ milestone.level }}</span> }
             <span>
               {{ activitiesOn(selectedDate).length }}
               {{ activitiesOn(selectedDate).length === 1 ? 'atividade' : 'atividades' }}
@@ -320,7 +303,7 @@
                 }}</span>
                 <div class="activity-copy">
                   <div class="activity-title-row">
-                    <strong>{{ activity.title }}</strong>
+                    <strong>{{ activityTitle(activity) }}</strong>
                     <span class="status-chip" [class.done]="activity.status === 'completed'">
                       {{ statusLabel(activity.status) }}
                     </span>
@@ -342,54 +325,27 @@
                   }
                 </div>
                 <div class="activity-actions">
-                  @if (activity.status !== 'completed') {
-                    <button
-                      type="button"
-                      class="complete-button"
-                      (click)="changeActivityStatus(activity, 'completed')"
-                      [disabled]="saving"
-                    >
-                      Concluir
-                    </button>
-                  } @else {
-                    <span class="completed-label">Concluída</span>
-                  }
-                  <label class="status-control">
-                    <span class="visually-hidden">Status da atividade</span>
-                    <select
-                      [ngModel]="activity.status"
-                      [ngModelOptions]="{ standalone: true }"
-                      (ngModelChange)="changeActivityStatus(activity, $event)"
-                      [disabled]="saving"
-                    >
-                      @for (status of activityStatuses; track status.value) {
-                        <option [value]="status.value">{{ status.label }}</option>
-                      }
-                    </select>
-                  </label>
+                  <label class="activity-complete"><input type="checkbox" [checked]="activity.status === 'completed'" (change)="changeActivityStatus(activity, $any($event.target).checked ? 'completed' : 'planned')" [disabled]="saving"><span>Concluída</span></label>
                   @if (activity.activity_type === 'flashcard_review') {
                     <button type="button" class="text-button" (click)="goToReview()">
                       Revisar cards
                     </button>
                   }
-                  <button
+                  @if (features.ai) {<button
                     type="button"
                     class="text-button"
                     (click)="goToFlashcardGeneration(activity)"
                   >
                     Gerar flashcards com IA
-                  </button>
-                  <button type="button" class="text-button" (click)="editActivity(activity)">
-                    Editar
-                  </button>
-                  <button
+                  </button>}
+                  <div class="activity-menu-wrap"><button type="button" class="activity-menu-button" [attr.aria-expanded]="openActionMenuId === activity.id" aria-label="Mais opções" (click)="openActionMenuId = openActionMenuId === activity.id ? '' : activity.id">⋯</button><div class="activity-menu" [hidden]="openActionMenuId !== activity.id"><button type="button" (click)="editActivity(activity); openActionMenuId = ''">Editar</button><button
                     type="button"
                     class="text-button delete-button"
                     (click)="deleteActivity(activity)"
                     [disabled]="saving"
                   >
                     <span aria-hidden="true">🗑</span> Excluir
-                  </button>
+                  </button></div></div>
                 </div>
               </article>
             }
@@ -433,6 +389,14 @@
                 <input type="date" name="starts_on" [(ngModel)]="form.starts_on" required />
               </label>
             </div>
+            @if (form.activity_type === 'study_lesson') {
+              <label>LiÃ§Ã£o do curso
+                <select name="course_lesson_id" [(ngModel)]="form.course_lesson_id" (ngModelChange)="selectCourseLesson($event)" required>
+                  <option value="">Selecione uma liÃ§Ã£o</option>
+                  @for (lesson of courseLessons; track lesson.id) { @if (lesson.kind === 'lesson') { <option [value]="lesson.id">{{ courseLessonName(lesson) }}</option> } }
+                </select>
+              </label>
+            }
             <div class="form-row">
               <label>
                 Horário <span class="optional">(opcional)</span>
@@ -496,9 +460,4 @@
           </form>
         }
       </section>
-      } @else {
-        <app-study-notes />
-      }
-
-
     </main>
