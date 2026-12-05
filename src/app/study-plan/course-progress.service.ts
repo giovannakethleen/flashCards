@@ -20,7 +20,7 @@ export class CourseProgressService {
       c.from('goals').select('id,name,target_date,departure_date').eq('user_id',uid).maybeSingle(),
       c.from('course_lessons').select('id,level,unit,lesson,kind,completed_at').eq('user_id',uid).order('level').order('unit').order('lesson'),
       c.from('study_time_logs').select('id,log_date,category,minutes,note').eq('user_id',uid).gte('log_date','2026-12-02').order('log_date'),
-      c.from('speaking_sessions').select('id,session_date,kind,minutes,notes').eq('user_id',uid).gte('session_date','2026-12-02').order('session_date')
+      c.from('speaking_sessions').select('id,session_date,kind,minutes,notes').eq('user_id',uid).gte('session_date','2026-12-02').not('minutes','is',null).order('session_date')
     ]);
     for(const r of [goal,lessons,logs,sessions]) if(r.error) {
       if(r.error.code==='PGRST205'||r.error.code==='42P01') throw new Error('As tabelas do acompanhamento ainda não estão disponíveis. Rode supabase/course-progress.sql no SQL Editor e tente novamente.');

@@ -1,0 +1,98 @@
+<main class="history-page">
+  <header class="history-heading">
+    <div>
+      <p class="eyebrow">SEU PROGRESSO</p>
+      <h1>Histórico de conversas</h1>
+      <p class="subtitle">Aulas, transcrições e avaliações salvas na sua conta.</p>
+    </div>
+    <a class="back-link" routerLink="/speaking">← Voltar ao Speaking</a>
+  </header>
+
+  @if (loading) {
+    <div class="state-card" role="status">Carregando seu histórico…</div>
+  } @else if (errorMessage) {
+    <div class="state-card error-state" role="alert">
+      <strong>Não foi possível abrir o histórico</strong>
+      <p>{{ errorMessage }}</p>
+    </div>
+  } @else if (!sessions.length) {
+    <section class="state-card empty-state">
+      <div class="empty-icon" aria-hidden="true">◷</div>
+      <h2>Seu histórico começa na próxima aula</h2>
+      <p>Quando você iniciar uma conversa, as mensagens e a avaliação ficarão salvas aqui.</p>
+      <a class="primary-link" routerLink="/speaking">Começar uma conversa</a>
+    </section>
+  } @else {
+    @if (comparison; as progress) {
+      <section class="comparison-card" aria-label="Comparação entre as duas sessões mais recentes">
+        <div class="comparison-heading">
+          <div><p class="eyebrow">EVOLUÇÃO</p><h2>Últimas duas avaliações</h2></div>
+          <span class="level-change">{{ progress.from }} <span aria-hidden="true">→</span> {{ progress.to }}</span>
+        </div>
+        <div class="comparison-scores">
+          @for (score of progress.scores; track score.label) {
+            <div class="comparison-score">
+              <span>{{ score.label }}</span>
+              <strong>{{ score.current }}/10</strong>
+              <small [class.positive]="score.change > 0" [class.negative]="score.change < 0">
+                {{ score.change > 0 ? '+' : '' }}{{ score.change }} desde a sessão anterior
+              </small>
+            </div>
+          }
+        </div>
+      </section>
+    }
+    <section class="session-list" aria-label="Sessões anteriores">
+      @for (session of sessions; track session.id) {
+        <article class="session-card">
+          <button class="session-toggle" type="button" [attr.aria-expanded]="expandedSessionId === session.id" (click)="toggleSession(session.id)">
+            <span class="session-calendar" aria-hidden="true">◷</span>
+            <span class="session-title">
+              <strong>{{ session.topic || 'Conversação em inglês' }}</strong>
+              <small>{{ session.started_at | date:'d MMM y, HH:mm':'':'America/Sao_Paulo' }} · {{ session.minutes ?? '—' }} min · Professor IA</small>
+            </span>
+            <span class="level-badge" [class.no-level]="!session.cefr_level">{{ session.cefr_level || 'Não finalizada' }}</span>
+            <span class="toggle-icon" aria-hidden="true">{{ expandedSessionId === session.id ? '−' : '+' }}</span>
+          </button>
+
+          @if (expandedSessionId === session.id) {
+            <div class="session-details">
+              @if (session.evaluation; as evaluation) {
+                <p class="summary">{{ evaluation.summary }}</p>
+                <div class="scores" aria-label="Notas da avaliação">
+                  <div><span>Fluência</span><strong>{{ evaluation.scores.fluency }}/10</strong></div>
+                  <div><span>Pronúncia</span><strong>{{ evaluation.scores.pronunciation === null ? 'Não avaliada' : evaluation.scores.pronunciation + '/10' }}</strong></div>
+                  <div><span>Gramática</span><strong>{{ evaluation.scores.grammar }}/10</strong></div>
+                  <div><span>Vocabulário</span><strong>{{ evaluation.scores.vocabulary }}/10</strong></div>
+                  <div><span>Compreensão</span><strong>{{ evaluation.scores.comprehension }}/10</strong></div>
+                </div>
+                @if (evaluation.priorities.length) {
+                  <div class="priorities">
+                    <h3>Prioridades para a próxima aula</h3>
+                    <ol>@for (priority of evaluation.priorities; track $index) { <li>{{ priority }}</li> }</ol>
+                  </div>
+                }
+              } @else {
+                <p class="incomplete-note">Esta sessão foi interrompida antes da avaliação final.</p>
+              }
+
+              <details class="transcript">
+                <summary>Ver conversa ({{ session.messages.length }} mensagens)</summary>
+                <div class="transcript-messages">
+                  @for (message of session.messages; track message.id) {
+                    <div class="transcript-message" [class.student-message]="message.role === 'user'">
+                      <span>{{ message.role === 'user' ? 'Você' : 'Professor' }}</span>
+                      <p>{{ message.content }}</p>
+                    </div>
+                  } @empty {
+                    <p class="incomplete-note">Nenhuma mensagem foi salva nesta sessão.</p>
+                  }
+                </div>
+              </details>
+            </div>
+          }
+        </article>
+      }
+    </section>
+  }
+</main>

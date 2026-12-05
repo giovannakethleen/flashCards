@@ -1,0 +1,75 @@
+<main class="tutor-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ENGLISH SPEAKING PRACTICE</p>
+      <h1>Professor particular</h1>
+      <p class="subtitle">Converse em inglês, ganhe confiança e aprenda no seu ritmo.</p>
+    </div>
+    <div class="heading-actions">
+      <a class="history-link" routerLink="/speaking/history">Histórico</a>
+      @if (started) { <button class="reset-button" type="button" (click)="reset()">Nova sessão</button> }
+    </div>
+  </header>
+
+  @if (errorMessage && !started) { <p class="setup-error" role="alert">{{ errorMessage }}</p> }
+
+  @if (!started) {
+    <section class="welcome-card">
+      <div class="welcome-icon" aria-hidden="true">Aa</div>
+      <h2>Vamos conversar?</h2>
+      <p>O professor vai conhecer seu nível aos poucos, com uma pergunta de cada vez. Você pode responder digitando ou falando pelo microfone.</p>
+      <ul>
+        <li>Conversa adaptada ao seu inglês</li>
+        <li>Correções breves e expressões do dia a dia</li>
+        <li>Relatório de desempenho ao final da sessão</li>
+      </ul>
+      <p class="privacy-note">As mensagens e avaliações são salvas na sua conta. O áudio não é armazenado.</p>
+      <button class="primary-button" type="button" [disabled]="loading" (click)="start()">
+        {{ loading ? 'Preparando sua aula…' : 'Começar avaliação' }}
+      </button>
+    </section>
+  } @else {
+    <section class="conversation-card" aria-label="Conversa com o professor">
+      <div class="conversation-topline">
+        <span class="status-dot"></span>
+        <span>Avaliação gradual</span>
+        <span class="message-count">{{ messages.length }} mensagens</span>
+      </div>
+
+      <div #conversationPane class="conversation" aria-live="polite">
+        @for (message of messages; track $index) {
+          <article class="message" [class.student-message]="message.role === 'user'">
+            <span class="message-author">{{ message.role === 'user' ? 'Você' : 'Professor' }}</span>
+            <p>{{ formatMessage(message.text) }}</p>
+            @if (message.role === 'assistant') {
+              <button class="listen-button" type="button" (click)="speech.speak(message.text, 'en-US')" aria-label="Ouvir resposta">▶ Ouvir</button>
+            }
+          </article>
+        }
+        @if (loading) {
+          <div class="thinking" role="status"><span></span><span></span><span></span> Professor está pensando…</div>
+        }
+      </div>
+
+      <form class="composer" (ngSubmit)="send()">
+        <textarea name="reply" [(ngModel)]="draft" rows="2" maxlength="1500" placeholder="Type your answer in English…" [disabled]="loading || sessionFinished" (keydown.enter)="$event.preventDefault(); send()"></textarea>
+        <div class="composer-actions">
+          <div class="voice-actions">
+            <button class="secondary-button" type="button" (click)="toggleMicrophone()" [class.recording]="listening" [disabled]="loading || sessionFinished">
+              {{ listening ? 'Parar microfone' : 'Falar' }}
+            </button>
+            @if (!speech.isSupported) { <span class="voice-note">Áudio indisponível</span> }
+          </div>
+          <button class="primary-button send-button" type="submit" [disabled]="loading || sessionFinished || !draft.trim()">{{ sessionFinished ? 'Sessão concluída' : 'Enviar' }} <span aria-hidden="true">↗</span></button>
+        </div>
+      </form>
+
+      @if (errorMessage) { <p class="error-message" role="alert">{{ errorMessage }}</p> }
+      @if (historyWarning) { <p class="error-message" role="status">{{ historyWarning }}</p> }
+      <footer class="conversation-footer">
+        <span>Mensagens salvas na sua conta. Áudio não armazenado; pronúncia não avaliada nesta versão.</span>
+        <button class="finish-button" type="button" [disabled]="loading || sessionFinished || messages.length < 2" (click)="finishSession()">{{ sessionFinished ? 'Relatório salvo' : 'Encerrar e ver relatório' }}</button>
+      </footer>
+    </section>
+  }
+</main>
