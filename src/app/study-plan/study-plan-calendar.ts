@@ -17,6 +17,12 @@ export interface CalendarGrid {
 
 @Injectable({ providedIn: 'root' })
 export class StudyPlanCalendar {
+  private startOfWeek(date: Date) {
+    const result = this.startOfDay(date);
+    result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
+    return result;
+  }
+
   startOfDay(date: Date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
   }
@@ -39,14 +45,14 @@ export class StudyPlanCalendar {
   visibleRange(view: CalendarView, displayedDate: Date) {
     if (view === 'month') {
       const monthStart = new Date(displayedDate.getFullYear(), displayedDate.getMonth(), 1);
-      const start = this.addDays(monthStart, -monthStart.getDay());
+      const start = this.startOfWeek(monthStart);
       const monthEnd = new Date(displayedDate.getFullYear(), displayedDate.getMonth() + 1, 0);
-      const lastVisible = this.addDays(monthEnd, 6 - monthEnd.getDay());
+      const lastVisible = this.addDays(monthEnd, 6 - ((monthEnd.getDay() + 6) % 7));
       return { start, endExclusive: this.addDays(lastVisible, 1) };
     }
 
     if (view === 'week') {
-      const start = this.addDays(displayedDate, -displayedDate.getDay());
+      const start = this.startOfWeek(displayedDate);
       return { start, endExclusive: this.addDays(start, 7) };
     }
 
@@ -86,9 +92,10 @@ export class StudyPlanCalendar {
     const first = new Date(displayedDate.getFullYear(), displayedDate.getMonth(), 1);
     const daysInMonth = new Date(displayedDate.getFullYear(), displayedDate.getMonth() + 1, 0).getDate();
 
-    return Array.from({ length: first.getDay() + daysInMonth }, (_, index) => {
-      if (index < first.getDay()) return null;
-      const dayNumber = index - first.getDay() + 1;
+    const firstWeekdayOffset = (first.getDay() + 6) % 7;
+    return Array.from({ length: firstWeekdayOffset + daysInMonth }, (_, index) => {
+      if (index < firstWeekdayOffset) return null;
+      const dayNumber = index - firstWeekdayOffset + 1;
       const date = this.formatDate(new Date(displayedDate.getFullYear(), displayedDate.getMonth(), dayNumber));
       return {
         date,
@@ -100,7 +107,7 @@ export class StudyPlanCalendar {
   }
 
   private buildWeekDays(displayedDate: Date, selectedDate: string, today: string): CalendarDay[] {
-    const weekStart = this.addDays(displayedDate, -displayedDate.getDay());
+    const weekStart = this.startOfWeek(displayedDate);
     return Array.from({ length: 7 }, (_, index) => {
       const day = this.addDays(weekStart, index);
       const date = this.formatDate(day);
@@ -114,7 +121,7 @@ export class StudyPlanCalendar {
   }
 
   private formatWeekLabel(displayedDate: Date) {
-    const start = this.addDays(displayedDate, -displayedDate.getDay());
+    const start = this.startOfWeek(displayedDate);
     const end = this.addDays(start, 6);
     const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
     const startLabel = formatter.format(start);

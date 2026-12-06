@@ -282,6 +282,8 @@ app-study-plan {
 
   .day-note textarea {
     width: 100%;
+    box-sizing: border-box;
+    max-width: 100%;
     padding: 0.65rem 0.75rem;
     border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 8px;
@@ -289,6 +291,8 @@ app-study-plan {
     color: #e2e8f0;
     font: inherit;
     font-size: 0.75rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   .day-note textarea {

@@ -18,11 +18,40 @@ create table if not exists public.study_notes (
 
 alter table public.study_notes
   add column if not exists tags text[] not null default '{}';
+alter table public.study_notes
+  add column if not exists linked_date date;
+alter table public.study_notes
+  add column if not exists course_lesson_id uuid;
+
+do $$
+begin
+  if to_regclass('public.course_lessons') is null then
+    raise exception 'Execute course-progress.sql antes de study-notes.sql para vincular notas a lições.';
+  end if;
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.study_notes'::regclass
+      and conname = 'study_notes_course_lesson_id_fkey'
+  ) then
+    alter table public.study_notes
+      add constraint study_notes_course_lesson_id_fkey
+      foreign key (course_lesson_id)
+      references public.course_lessons(id)
+      on delete set null;
+  end if;
+end $$;
 
 create index if not exists idx_study_notes_user_updated
   on public.study_notes (user_id, updated_at desc);
 create index if not exists idx_study_notes_tags
   on public.study_notes using gin (tags);
+create index if not exists idx_study_notes_course_lesson
+  on public.study_notes (course_lesson_id)
+  where course_lesson_id is not null;
+create index if not exists idx_study_notes_linked_date
+  on public.study_notes (user_id, linked_date)
+  where linked_date is not null;
 
 alter table public.study_day_notes enable row level security;
 alter table public.study_notes enable row level security;

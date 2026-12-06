@@ -11,6 +11,23 @@
                 ＋ Nova nota
               </button>
             </div>
+            @if (hasLinkedActivityContext) {
+              <section class="activity-note-prompt" aria-label="Atividade relacionada">
+                <strong>Registrar esta atividade</strong>
+                @if (linkedActivityDate) { <span>Dia: {{ formatLinkedDate(linkedActivityDate) }}</span> }
+                @if (linkedActivityReference) { <span>{{ linkedActivityReference }}</span> }
+                @if (linkedActivityLessonId && !linkedActivityReference) {
+                  <span>{{ courseLessonLabel(linkedActivityLessonId) }}</span>
+                }
+                @if (lessonsError) { <p class="form-error" role="alert">{{ lessonsError }}</p> }
+                <button
+                  type="button"
+                  class="secondary-button"
+                  (click)="createLinkedNote()"
+                  [disabled]="creatingNote || (linkedActivityLessonId && lessonsLoading)"
+                >{{ creatingNote ? 'Criando...' : 'Criar nota ligada' }}</button>
+              </section>
+            }
             <label class="note-search">
               <span class="visually-hidden">Buscar notas</span>
               <input
@@ -48,6 +65,8 @@
                     <strong>{{ note.title || 'Sem título' }}</strong>
                     <span>{{ note.content || 'Nota vazia' }}</span>
                     @if (note.tags.length) { <small>{{ note.tags.join(' · ') }}</small> }
+                    @if (note.linked_date) { <small>Dia: {{ formatLinkedDate(note.linked_date) }}</small> }
+                    @if (note.course_lesson_id) { <small>{{ courseLessonLabel(note.course_lesson_id) }}</small> }
                     <small>{{ formatNoteDate(note.updated_at) }}</small>
                   </button>
                 }
@@ -69,6 +88,33 @@
                   placeholder="Título da nota"
                 />
               </label>
+              <div class="note-links-editor">
+                <label>
+                  Dia relacionado
+                  <input
+                    type="date"
+                    [(ngModel)]="selectedNote.linked_date"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="scheduleNoteSave()"
+                  />
+                </label>
+                <label>
+                  Lição do curso
+                  <select
+                    [(ngModel)]="selectedNote.course_lesson_id"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="scheduleNoteSave()"
+                  >
+                    <option [ngValue]="null">Sem lição vinculada</option>
+                    @for (lesson of courseLessons; track lesson.id) {
+                      @if (lesson.kind === 'lesson') {
+                        <option [ngValue]="lesson.id">Nível {{ lesson.level }} · unidade {{ lesson.unit }} · lição {{ lesson.lesson }}</option>
+                      }
+                    }
+                  </select>
+                </label>
+              </div>
+              @if (lessonsError) { <p class="form-error" role="alert">{{ lessonsError }}</p> }
               <div class="note-tags-editor">
                 <form (submit)="addNoteTag($event)">
                   <label for="note-tag">Tags</label>
@@ -97,7 +143,7 @@
                 <button type="button" title="Código" (mousedown)="$event.preventDefault()" (click)="registerNoteTextarea(noteMarkdownEditor); formatNote('code')">&lt;/&gt;</button>
               </div>
               <label>
-                <span class="visually-hidden">ConteÃºdo da nota</span>
+                <span class="visually-hidden">Conteúdo da nota</span>
                 <textarea
                   #noteMarkdownEditor
                   class="free-note-content"

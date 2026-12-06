@@ -2,15 +2,8 @@ import { Injectable } from '@angular/core';
 
 import { getSupabaseClient, isTranslationEnabled } from './supabase';
 
-export interface TranslationUsage {
-  charactersUsed: number;
-  monthlyLimit: number;
-  nearLimit: boolean;
-}
-
 export interface CardTranslation {
   text: string;
-  usage: TranslationUsage;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -21,6 +14,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class TranslationService {
   get enabled(): boolean {
     return isTranslationEnabled();
+  }
+
+  get unavailableMessage(): string {
+    return 'Tradução automática desativada neste ambiente. Configure TRANSLATION_ENABLED=true no .env/build e publique a Edge Function translate-card no Supabase.';
   }
 
   async translateToPortuguese(text: string): Promise<CardTranslation> {
@@ -52,11 +49,6 @@ export class TranslationService {
         if (error.context.status === 401) {
           throw new Error('Sua sessão expirou. Entre novamente para traduzir.');
         }
-        if (error.context.status === 429) {
-          throw new Error(
-            'O limite de traduções foi atingido. Tente novamente mais tarde ou confira a configuração de uso.',
-          );
-        }
         if (error.context.status === 503) {
           if (detail) throw new Error(`Tradução indisponível: ${detail}`);
           throw new Error(
@@ -68,24 +60,10 @@ export class TranslationService {
       throw new Error('Não foi possível traduzir a frase. Tente novamente mais tarde.');
     }
 
-    if (
-      !isRecord(data) ||
-      typeof data['translation'] !== 'string' ||
-      !isRecord(data['usage']) ||
-      typeof data['usage']['charactersUsed'] !== 'number' ||
-      typeof data['usage']['monthlyLimit'] !== 'number' ||
-      typeof data['usage']['nearLimit'] !== 'boolean'
-    ) {
+    if (!isRecord(data) || typeof data['translation'] !== 'string') {
       throw new Error('O serviço retornou uma tradução em formato inválido.');
     }
 
-    return {
-      text: data['translation'],
-      usage: {
-        charactersUsed: data['usage']['charactersUsed'],
-        monthlyLimit: data['usage']['monthlyLimit'],
-        nearLimit: data['usage']['nearLimit'],
-      },
-    };
+    return { text: data['translation'] };
   }
 }

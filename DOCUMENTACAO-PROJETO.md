@@ -54,7 +54,9 @@ Os dados dos cartões e das atividades ficam no Supabase. Tradução automática
 │       ├── auth/           Tela de autenticação
 │       ├── cards/          Lista, cadastro, serviço e prática dos cartões
 │       ├── core/           Autenticação, guard, Supabase, áudio e integrações
-│       ├── dashboard/      Painel e indicadores de atividade
+│       ├── dashboard/      Início e tarefas de hoje
+│       ├── progress/       Progresso do curso e estatísticas
+│       ├── settings/       Configurações e backup
 │       ├── review/         Fluxo de revisão de cartões
 │       └── study-plan/     Plano de estudos e respectivo serviço
 ├── supabase/
@@ -80,10 +82,12 @@ Os dados dos cartões e das atividades ficam no Supabase. Tradução automática
 
 - **Autenticação:** cadastro, entrada, saída e recuperação de senha via Supabase Auth.
 - **Cartões:** cadastro de frases em inglês e sua tradução, com campos de apoio como palavra em foco, categoria, origem e informação de áudio.
-- **Revisão:** cartões vencidos são apresentados para estudo; o cartão revela a tradução ao toque, estima o tempo restante e informa quando cada resposta será revisada.
-- **Painel:** indicadores, uma chamada para a próxima revisão e calendário integrado às atividades planejadas e concluídas.
-- **Plano de estudos:** registro e conclusão direta das atividades, visualização de revisões previstas e atalho para criar cartões a partir do resumo.
-- **Coleção:** busca enquanto digita, filtros por tema, origem, nível e estado de revisão, com ações compactas para celular.
+- **Revisão:** até 30 cartões por dia, priorizando revisões vencidas e limitando a 10 cartões novos. O limite diário considera as revisões já registradas naquele dia.
+- **Início:** contagem para a viagem confirmada, tarefas planejadas para hoje, cronômetro de atividade, registro do tempo real e observação ao concluir; inclui um cronômetro do modo dia mínimo de 30 minutos.
+- **Progresso:** acompanhamento do curso e de atividade registrada, evidência semanal editável e tentativas salvas para quatro situações de viagem (aeroporto, hospedagem, restaurante e informações). Os registros documentam prática e não certificam nível CEFR.
+- **Plano de estudos:** rotina padrão de aproximadamente 7 horas semanais, meta semanal configurável e compartilhada pela conta, registro e conclusão de atividades, visualização de revisões previstas e atalho para criar cartões a partir do resumo.
+- **Coleção e observações:** a coleção reúne busca, filtros e ação para adicionar frases; a página separada de Notas foi retirada da navegação. Notas antigas permanecem no banco; observações de prática podem ser registradas ao concluir atividades.
+- **Configurações:** exportação JSON e importação que preserva os cartões existentes. Importar o mesmo arquivo novamente pode criar cópias.
 - **Sugestões com IA:** página dedicada `Criar com IA` disponível no menu, também acessível pelos botões das atividades do plano. Gera flashcards a partir de um resumo fornecido pela pessoa; frente e tradução/resposta em português podem ser revisadas antes de salvar.
 - **Pronúncia:** reprodução de texto e gravação local para prática; quando habilitada, a avaliação automática usa uma Edge Function e Azure Speech.
 - **Tradução:** quando habilitada, uma frase em inglês pode ser enviada para tradução automática de rascunho para português brasileiro. O texto permanece editável antes de ser salvo.
@@ -101,12 +105,25 @@ O front-end usa a Publishable key, que é pública por definição, e não deve 
 | `supabase/activity-calendar.sql` | Tabela de atividade, registro de criação/revisão e funções para o calendário |
 | `supabase/card-maintenance-functions.sql` | Substituição transacional da coleção e resumo agregado das estatísticas |
 | `supabase/study-plan.sql` | Tabela e políticas das atividades do plano de estudos |
-| `supabase/translation-usage.sql` | Contadores de uso e função de reserva para limitar chamadas de tradução |
-| `supabase/functions/translate-card/index.ts` | Edge Function autenticada que controla limites e encaminha a solicitação de tradução |
+| `supabase/course-progress.sql` | Meta única do curso, lições, metas diária/semanal/de lições/conversação, registros de tempo e aulas de speaking |
+| `supabase/study-notes.sql` | Estrutura legada de notas livres/diárias, tags e vínculos opcionais com data e lição; preservada para não apagar dados existentes |
+| `supabase/study-plan-course-completion.sql` | Vínculo das atividades com lições e conclusão transacional com registro de minutos e observação |
+| `supabase/study-evidence.sql` | Tabelas legadas de evidência semanal e tentativas textuais das missões de viagem; registros preservados |
+| `supabase/study-plan-weekly-template.sql` | Substituição transacional das atividades futuras não concluídas da rotina semanal |
+| `supabase/translation-usage.sql` | Migração que remove as tabelas antigas de cota da tradução |
+| `supabase/functions/translate-card/index.ts` | Edge Function autenticada que encaminha a solicitação de tradução |
 | `supabase/functions/pronunciation-assessment/index.ts` | Edge Function autenticada que valida o áudio e encaminha a avaliação de pronúncia |
 | `supabase/functions/generate-flashcards/index.ts` | Edge Function autenticada que solicita sugestões de flashcards ao Gemini |
 
 O SQL deve ser aplicado ao projeto Supabase antes de usar os recursos correspondentes. A configuração detalhada e os limites das integrações estão no [README.md](./README.md).
+
+No acompanhamento do curso, `goals.departure_date` é a data de referência para contagem, ritmo e previsões quando `departure_date_confirmed` está ativo. A migração adiciona essa confirmação sem substituir os valores existentes; enquanto a data não for confirmada em Configurações, contagem e previsões de viagem mostram um estado vazio. `target_date` permanece por compatibilidade e é sincronizada quando a data de embarque é salva. A meta única considera 120 lições dos níveis 2 a 6; testes de progresso continuam registrados separadamente. No Plano, o estado de carregamento, o erro e a ausência de lições são apresentados separadamente.
+
+As metas ficam na mesma linha de `goals`: `daily_minutes_goal`, `weekly_minutes_goal`, `weekly_lesson_goal` e `weekly_conversation_goal`. A tela Configurações é a fonte única para a viagem e para esses valores, que alimentam Início, Plano e Progresso. O Plano compara as horas e a quantidade semanal de lições/conversas configuradas com a rotina; se ela não comportar a meta ou o ritmo necessário até a viagem, exibe um aviso. A substituição da rotina mostra uma prévia e só altera atividades futuras da própria rotina que ainda não foram concluídas; tarefas concluídas, manuais e histórico permanecem intactos. A função SQL executa remoção e criação dentro da mesma transação.
+
+A projeção de horas usa o primeiro registro real de tempo; o ritmo das lições parte da primeira lição concluída, ou do dia atual quando ainda não há lições concluídas. Nenhum desses cálculos depende de uma data inicial codificada no front-end. A data inicial criada pelo SQL é apenas sugestão; a interface exige que a pessoa informe e confirme a data real antes de habilitar previsões.
+
+Concluir uma tarefa pelo Início chama `complete_study_plan_activity`, que salva status, duração real e observação na mesma transação e registra os minutos em `study_time_logs`. A tela separada de Notas foi retirada da navegação; a rota antiga redireciona para Plano. Os registros antigos das tabelas de notas não são apagados. As seções de evidência semanal, cartões mais difíceis e marcos práticos de viagem foram retiradas da tela Progresso; os respectivos dados legados permanecem no banco.
 
 ### Revisão dos cartões
 
@@ -124,7 +141,7 @@ O registro de atividade permite contar revisões e cartões únicos estudados em
 ### Integrações opcionais e privacidade
 
 - `PRONUNCIATION_ASSESSMENT_ENABLED` controla a avaliação automática. A gravação é solicitada por ação explícita e pode ser reproduzida localmente sem avaliação. Quando enviada, a Edge Function aceita áudio WAV PCM mono de 16 kHz, limitado a 15 segundos e 512 KB; os segredos Azure ficam apenas nos segredos da função.
-- `TRANSLATION_ENABLED` controla a tradução automática. O texto é encaminhado pelo Supabase à API Google Cloud Translation. Os limites de uso são aplicados pela função e registrados no banco; a chave Google fica apenas nos segredos da função.
+- `TRANSLATION_ENABLED` controla a disponibilidade da tradução no front-end. Habilite-a somente depois de publicar/configurar a Edge Function `translate-card`; o texto é encaminhado pelo Supabase à API de tradução configurada. Cada texto tem limite de 1.000 caracteres; não há contadores ou cota mensal do app. A migração `translation-usage.sql` remove as tabelas antigas de uso, se ainda existirem.
 - As duas integrações estão desativadas por padrão. É necessário habilitar a configuração no build e no servidor conforme o [README.md](./README.md); nunca coloque chaves privadas no navegador, `.env` versionado ou variáveis públicas de hospedagem.
 
 ## Configuração e execução local

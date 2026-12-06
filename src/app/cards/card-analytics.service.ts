@@ -115,6 +115,12 @@ export class CardAnalyticsService {
     });
 
     if (error) {
+      if (error.code === 'PGRST202' || error.message?.includes('get_flashcard_activity')) {
+        throw new Error(
+          'O calendário de cartões ainda não está configurado. Execute supabase/activity-calendar.sql no SQL Editor do Supabase.',
+        );
+      }
+
       throw new Error(error.message || 'Não foi possível carregar o calendário de atividade.');
     }
 

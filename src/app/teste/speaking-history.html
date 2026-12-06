@@ -49,7 +49,7 @@
             <span class="session-calendar" aria-hidden="true">◷</span>
             <span class="session-title">
               <strong>{{ session.topic || 'Conversação em inglês' }}</strong>
-              <small>{{ session.started_at | date:'d MMM y, HH:mm':'':'America/Sao_Paulo' }} · {{ session.minutes ?? '—' }} min · Professor IA</small>
+              <small>{{ session.started_at | date:'d MMM y, HH:mm':'':'America/Sao_Paulo' }} · {{ durationLabel(session) }} · Professor IA</small>
             </span>
             <span class="level-badge" [class.no-level]="!session.cefr_level">{{ session.cefr_level || 'Não finalizada' }}</span>
             <span class="toggle-icon" aria-hidden="true">{{ expandedSessionId === session.id ? '−' : '+' }}</span>
@@ -58,7 +58,11 @@
           @if (expandedSessionId === session.id) {
             <div class="session-details">
               @if (session.evaluation; as evaluation) {
-                <p class="summary">{{ evaluation.summary }}</p>
+                @if (evaluation.summary.trim()) {
+                  <p class="summary">{{ evaluation.summary }}</p>
+                } @else {
+                  <p class="incomplete-note">Resumo não registrado nesta sessão.</p>
+                }
                 <div class="scores" aria-label="Notas da avaliação">
                   <div><span>Fluência</span><strong>{{ evaluation.scores.fluency }}/10</strong></div>
                   <div><span>Pronúncia</span><strong>{{ evaluation.scores.pronunciation === null ? 'Não avaliada' : evaluation.scores.pronunciation + '/10' }}</strong></div>
@@ -77,7 +81,7 @@
               }
 
               <details class="transcript">
-                <summary>Ver conversa ({{ session.messages.length }} mensagens)</summary>
+                <summary>Ver conversa ({{ messageCountLabel(session.messages.length) }})</summary>
                 <div class="transcript-messages">
                   @for (message of session.messages; track message.id) {
                     <div class="transcript-message" [class.student-message]="message.role === 'user'">

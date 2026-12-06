@@ -56,6 +56,22 @@
   transition: 150ms ease;
 }
 
+.nav-child {
+  margin-left: 1.15rem;
+  width: calc(100% - 1.15rem);
+  min-height: 38px;
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+  font-size: 0.75rem;
+}
+
+.settings-link {
+  margin-top: 0.55rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 0 0 10px 10px;
+}
+
 .nav-link span {
   width: 20px;
   color: #64748b;
@@ -131,5 +147,10 @@
     padding: 0.65rem 0.75rem;
     font-size: 0.85rem;
     white-space: nowrap;
+  }
+
+  .nav-child {
+    margin-left: 0.65rem;
+    width: calc(100% - 0.65rem);
   }
 }

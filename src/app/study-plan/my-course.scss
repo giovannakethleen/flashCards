@@ -1,6 +1,7 @@
 :host { display: block; }
 
 .course-wrap { display: grid; gap: 16px; color: #e5efff; }
+.course-empty { margin: 0; padding: 14px; border: 1px solid #314561; border-radius: 10px; background: #111b2d; color: #b4c7dc; line-height: 1.5; }
 .goal-content { display: grid; gap: 16px; }
 .goal-content[hidden] { display: none; }
 .time-card { order: -1; }
@@ -14,6 +15,8 @@
 .practice-tip strong { color: #dff5ff; }
 .course-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .course-heading label, .goal-settings label, .course-tools label { display: grid; gap: 6px; color: #aabbd1; font-size: .87rem; }
+.settings-link { min-height: 38px; padding: 8px 12px; border: 1px solid #36506e; border-radius: 9px; background: #182438; color: #dbeafe; font: inherit; cursor: pointer; }
+.settings-link:hover { border-color: #38bdf8; }
 .course-wrap input, .course-wrap select {
   min-height: 42px; padding: 9px 11px; border: 1px solid #314561; border-radius: 9px; background: #0b1423; color: #e5efff; font: inherit;
 }
@@ -78,6 +81,8 @@
 .course-error { padding: 12px; border-radius: 10px; background: #3b2028; }
 
 @media (max-width: 720px) {
+  .course-heading { align-items: stretch; flex-direction: column; }
+  .settings-link { width: 100%; }
   .time-metrics, .category-list { grid-template-columns: 1fr; }
   .course-summary { grid-template-columns: 1fr; }
   .time-totals { flex-direction: column; }

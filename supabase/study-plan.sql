@@ -17,6 +17,7 @@ create table if not exists public.study_plan_activities (
   duration_minutes integer check (duration_minutes between 1 and 1440),
   actual_duration_minutes integer check (actual_duration_minutes between 1 and 1440),
   lesson_reference text check (lesson_reference is null or char_length(lesson_reference) <= 160),
+  completion_note text,
   plan_name text check (plan_name is null or char_length(trim(plan_name)) between 1 and 120),
   status text not null default 'planned' check (
     status in ('planned', 'completed', 'postponed', 'skipped', 'unrecorded')
@@ -24,6 +25,14 @@ create table if not exists public.study_plan_activities (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.study_plan_activities
+  add column if not exists completion_note text;
+alter table public.study_plan_activities
+  drop constraint if exists study_plan_activities_completion_note_check;
+alter table public.study_plan_activities
+  add constraint study_plan_activities_completion_note_check
+  check (completion_note is null or char_length(completion_note) <= 5000);
 
 create index if not exists idx_study_plan_activities_user_date
   on public.study_plan_activities (user_id, starts_on, start_time);

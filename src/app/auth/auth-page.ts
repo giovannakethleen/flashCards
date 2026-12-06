@@ -12,7 +12,7 @@ import { AuthService } from '../core/auth.service';
   imports: [FormsModule],
 })
 export class AuthPageComponent {
-  mode: 'login' | 'signup' | 'reset' = 'login';
+  mode: 'login' | 'reset' = 'login';
   email = '';
   password = '';
   errorMessage = '';
@@ -24,7 +24,7 @@ export class AuthPageComponent {
     private readonly router: Router,
   ) {}
 
-  switchMode(nextMode: 'login' | 'signup' | 'reset') {
+  switchMode(nextMode: 'login' | 'reset') {
     this.mode = nextMode;
     this.errorMessage = '';
     this.successMessage = '';
@@ -59,21 +59,6 @@ export class AuthPageComponent {
         return;
       }
 
-      if (this.mode === 'signup') {
-        const { error } = await this.auth.signUp(this.email.trim(), this.password);
-
-        if (error) {
-          this.errorMessage = this.getAuthErrorMessage(error.message);
-          return;
-        }
-
-        this.successMessage =
-          'Cadastro enviado. Se a confirmação de e-mail estiver ativa no Supabase, confirme seu endereço antes de entrar.';
-        this.mode = 'login';
-        this.password = '';
-        return;
-      }
-
       const { error } = await this.auth.resetPassword(this.email.trim());
 
       if (error) {
@@ -96,7 +81,7 @@ export class AuthPageComponent {
     const normalizedMessage = message.toLowerCase();
 
     if (normalizedMessage.includes('invalid login credentials')) {
-      return 'E-mail ou senha incorretos. Confira os dados ou crie uma conta.';
+      return 'E-mail ou senha incorretos. Confira seus dados.';
     }
 
     if (normalizedMessage.includes('email not confirmed')) {

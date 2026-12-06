@@ -13,6 +13,11 @@
             <p class="eyebrow">Sessão concluída</p>
             <h1>Mandou bem!</h1>
             <p>Você revisou {{ reviewedCount }} {{ reviewedCount === 1 ? 'cartão' : 'cartões' }}.</p>
+            <p class="session-note">
+              {{ dailyGoalReached
+                ? 'Meta diária de 30 cartões concluída.'
+                : 'Você concluiu os cartões disponíveis para hoje. Novos cartões são limitados a 10 por dia.' }}
+            </p>
             <div class="summary-stats">
               <article><strong>{{ correctCount }}</strong><span>lembrados</span></article>
               <article><strong>{{ elapsedLabel }}</strong><span>tempo de estudo</span></article>
@@ -21,15 +26,27 @@
               </article>
             </div>
             <div class="empty-actions">
-              <button type="button" class="primary" (click)="startNewReview()">Revisar novamente</button>
+              @if (!dailyGoalReached) {
+                <button type="button" class="primary" (click)="startNewReview()">
+                  {{ sessionTotal >= 30 ? 'Continuar revisão' : 'Nova sessão' }}
+                </button>
+              }
               <button type="button" class="secondary" (click)="goBack()">Voltar ao painel</button>
             </div>
           </div>
         } @else if (!currentCard) {
           <div class="empty-state">
-          <h1>{{ difficultOnly ? 'Nenhum cartão difícil por enquanto' : 'Você está em dia!' }}</h1>
+          <h1>
+            {{ dailyLimitReached
+              ? 'Meta diária concluída'
+              : difficultOnly ? 'Nenhum cartão difícil por enquanto' : 'Você está em dia!' }}
+          </h1>
           <p>
-            {{ difficultOnly
+          {{ dailyLimitReached
+            ? 'Você já estudou 30 cartões hoje. As revisões pendentes serão distribuídas nos próximos dias.'
+            : dailyNewLimitReached
+              ? 'Você já estudou 10 cartões novos hoje. Os cartões vencidos continuam disponíveis para revisão.'
+            : difficultOnly
               ? 'Não há cartões com erros registrados para revisar.'
               : 'Não há cartões pendentes para revisão neste momento.' }}
           </p>
@@ -47,6 +64,7 @@
             <span class="meta">
               {{ currentCardNumber }} de {{ sessionTotal }} cartões · cerca de
               {{ estimatedMinutes }} min
+              · hoje {{ dailyStudiedToday }}/30 · novos {{ newCardsStudiedToday }}/10
             </span>
           </div>
           <div

@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
-import { CardService, type FlashcardRecord } from '../cards/card.service';
+import { CardService, type DailyStudyDeck, type FlashcardRecord } from '../cards/card.service';
 import { PronunciationPracticeComponent } from '../cards/pronunciation-practice';
 import { SpeechService, type EnglishLocale } from '../core/speech.service';
 
@@ -28,11 +28,13 @@ export class ReviewComponent implements OnInit {
   voiceLocale: EnglishLocale = 'en-US';
   speechMessage = '';
   difficultOnly = false;
-  private loadAllCards = false;
-  private reviewLimit = 5;
+  private reviewLimit = 30;
   errorMessage = '';
   feedbackMessage = '';
   isSaving = false;
+  dailyStudiedToday = 0;
+  newCardsStudiedToday = 0;
+  dailyLimitReached = false;
 
   constructor(
     private readonly cardService: CardService,
@@ -43,11 +45,7 @@ export class ReviewComponent implements OnInit {
 
   ngOnInit() {
     this.difficultOnly = this.route.snapshot.queryParamMap.get('difficult') === 'true';
-    this.loadAllCards = this.route.snapshot.queryParamMap.get('all') === 'true';
-    const requestedLimit = Number(this.route.snapshot.queryParamMap.get('limit'));
-    if (Number.isInteger(requestedLimit) && requestedLimit >= 1 && requestedLimit <= 100) {
-      this.reviewLimit = requestedLimit;
-    }
+    if (this.difficultOnly) this.reviewLimit = 5;
     void this.loadCards();
   }
 
@@ -57,12 +55,13 @@ export class ReviewComponent implements OnInit {
     this.feedbackMessage = '';
 
     try {
-      const loadedCards = this.difficultOnly
-        ? await this.cardService.getDifficultCards(this.reviewLimit)
-        : this.loadAllCards
-          ? await this.cardService.getAllCards()
-          : await this.cardService.getDueCards();
-      this.cards = loadedCards.slice(0, this.reviewLimit);
+      this.setDailyDeck(
+        await this.cardService.getDailyStudyCards(
+          30,
+          this.difficultOnly ? 0 : 10,
+          this.difficultOnly,
+        ),
+      );
       this.currentIndex = 0;
       this.currentCard = this.cards[0] ?? null;
       this.resetSession(this.cards.length);
@@ -84,10 +83,13 @@ export class ReviewComponent implements OnInit {
     this.showAnswer = false;
 
     try {
-      const loadedCards = this.difficultOnly
-        ? await this.cardService.getDifficultCards(this.reviewLimit)
-        : await this.cardService.getAllCards();
-      this.cards = loadedCards.slice(0, this.reviewLimit);
+      this.setDailyDeck(
+        await this.cardService.getDailyStudyCards(
+          30,
+          this.difficultOnly ? 0 : 10,
+          this.difficultOnly,
+        ),
+      );
       this.currentIndex = 0;
       this.currentCard = this.cards[0] ?? null;
       this.resetSession(this.cards.length);
@@ -124,6 +126,14 @@ export class ReviewComponent implements OnInit {
 
   get remainingCards() {
     return this.cards.length;
+  }
+
+  get dailyGoalReached() {
+    return this.dailyStudiedToday >= 30;
+  }
+
+  get dailyNewLimitReached() {
+    return !this.difficultOnly && this.newCardsStudiedToday >= 10;
   }
 
   get currentCardNumber() {
@@ -197,11 +207,16 @@ export class ReviewComponent implements OnInit {
       easy: 'Você verá este cartão novamente em 7 dias.',
     };
     const reviewedCard = this.currentCard;
+    const wasNewCard =
+      (reviewedCard.review_count ?? 0) === 0 && !reviewedCard.last_reviewed_at;
     this.isSaving = true;
     this.errorMessage = '';
 
     try {
       await this.cardService.updateReview(reviewedCard.id, result);
+      this.dailyStudiedToday += 1;
+      if (wasNewCard && !this.difficultOnly) this.newCardsStudiedToday += 1;
+      this.dailyLimitReached = this.dailyStudiedToday >= 30;
       this.reviewedCount += 1;
       if (result === 'remembered' || result === 'easy') {
         this.correctCount += 1;
@@ -236,5 +251,12 @@ export class ReviewComponent implements OnInit {
     this.sessionComplete = false;
     this.sessionStartedAt = Date.now();
     this.nextReviewAt = null;
+  }
+
+  private setDailyDeck(deck: DailyStudyDeck) {
+    this.cards = deck.cards.slice(0, this.reviewLimit);
+    this.dailyStudiedToday = deck.studiedToday;
+    this.newCardsStudiedToday = deck.newCardsStudiedToday;
+    this.dailyLimitReached = deck.studiedToday >= 30;
   }
 }

@@ -8,8 +8,6 @@ const corsHeaders = {
 
 const MAX_BODY_BYTES = 8 * 1024;
 const MAX_TEXT_CHARACTERS = 1000;
-const DEFAULT_MONTHLY_CHARACTER_LIMIT = 450_000;
-const DEFAULT_DAILY_REQUEST_LIMIT = 30;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -64,19 +62,6 @@ async function readBoundedBody(request: Request, maximumBytes: number): Promise<
   return bytes;
 }
 
-function positiveInteger(
-  value: string | undefined,
-  fallback: number,
-  maximum: number,
-): number | null {
-  if (value === undefined || value === '') {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 && parsed <= maximum ? parsed : null;
-}
-
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -115,18 +100,7 @@ Deno.serve(async (request) => {
 
   const apiKey = Deno.env.get('GEMINI_API_KEY') ?? Deno.env.get('GOOGLE_TRANSLATION_API_KEY');
   const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash';
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  const monthlyCharacterLimit = positiveInteger(
-    Deno.env.get('TRANSLATION_MONTHLY_CHARACTER_LIMIT'),
-    DEFAULT_MONTHLY_CHARACTER_LIMIT,
-    500_000,
-  );
-  const dailyRequestLimit = positiveInteger(
-    Deno.env.get('TRANSLATION_DAILY_REQUEST_LIMIT'),
-    DEFAULT_DAILY_REQUEST_LIMIT,
-    100,
-  );
-  if (!apiKey || !serviceRoleKey || !monthlyCharacterLimit || !dailyRequestLimit) {
+  if (!apiKey) {
     return response({ error: 'translation_not_configured' }, 503);
   }
 
@@ -157,26 +131,6 @@ Deno.serve(async (request) => {
   const characterCount = Array.from(text).length;
   if (!text || characterCount > MAX_TEXT_CHARACTERS) {
     return response({ error: 'invalid_text' }, 400);
-  }
-
-  const usageClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: reservation, error: reservationError } = await usageClient
-    .rpc('reserve_card_translation_usage', {
-      p_user_id: userData.user.id,
-      p_characters: characterCount,
-      p_monthly_limit: monthlyCharacterLimit,
-      p_daily_request_limit: dailyRequestLimit,
-    })
-    .single();
-
-  if (reservationError || !isRecord(reservation)) {
-    return response({ error: 'translation_usage_unavailable' }, 503);
-  }
-
-  if (reservation['allowed'] !== true) {
-    return response({ error: 'translation_limit_reached' }, 429);
   }
 
   let geminiResponse: Response;
@@ -241,18 +195,7 @@ Deno.serve(async (request) => {
     return response({ error: 'translation_service_unavailable', detail }, 502);
   }
 
-  const charactersUsed = reservation['characters_used'];
-  const monthlyLimit = reservation['monthly_limit'];
-  if (typeof charactersUsed !== 'number' || typeof monthlyLimit !== 'number') {
-    return response({ error: 'translation_usage_unavailable' }, 503);
-  }
-
   return response({
     translation,
-    usage: {
-      charactersUsed,
-      monthlyLimit,
-      nearLimit: charactersUsed >= monthlyLimit * 0.8,
-    },
   });
 });

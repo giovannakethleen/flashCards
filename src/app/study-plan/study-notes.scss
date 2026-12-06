@@ -2,12 +2,75 @@
   display: block;
   min-width: 0;
 
+  .primary-button,
+  .secondary-button,
+  .text-button,
+  .note-tag-chips button,
+  .note-mode-switch button,
+  .note-format-toolbar button {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 8px;
+    background: #182438;
+    color: #dbeafe;
+    font: inherit;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .primary-button {
+    border-color: rgba(56, 189, 248, 0.38);
+    background: #0e7490;
+    color: #ecfeff;
+    font-weight: 750;
+  }
+
+  .primary-button:hover:not(:disabled) {
+    background: #0891b2;
+  }
+
+  .secondary-button:hover:not(:disabled),
+  .note-tag-chips button:hover,
+  .note-mode-switch button:hover,
+  .note-format-toolbar button:hover {
+    border-color: #38bdf8;
+    background: #1e324d;
+    color: #f8fafc;
+  }
+
+  .primary-button:disabled,
+  .secondary-button:disabled,
+  .text-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .text-button {
+    min-height: 32px;
+    padding: 0.35rem 0.55rem;
+    border-color: transparent;
+    background: transparent;
+    color: #93c5fd;
+  }
+
+  .delete-button {
+    color: #fca5a5;
+  }
+
   .note-save-status {
     color: #94a3b8;
     font-size: 0.64rem;
   }
 
   .note-search input,
+  .note-links-editor input,
   .note-title-input,
   .note-tags-editor input,
   .free-note-content {
@@ -21,7 +84,8 @@
     font-size: 0.75rem;
   }
 
-  .note-search select {
+  .note-search select,
+  .note-links-editor select {
     width: 100%;
     min-height: 36px;
     padding: 0.45rem 0.65rem;
@@ -34,8 +98,47 @@
     font-size: 0.7rem;
   }
 
+  .note-links-editor {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 0.75rem 0;
+  }
+
+  .note-links-editor label {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    color: #cbd5e1;
+    font-size: 0.7rem;
+  }
+
+  .note-links-editor input,
+  .note-links-editor select {
+    min-width: 0;
+    color-scheme: dark;
+  }
+
+  .activity-note-prompt {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.75rem;
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 9px;
+    background: rgba(14, 116, 144, 0.1);
+    color: #cbd5e1;
+    font-size: 0.7rem;
+  }
+
+  .activity-note-prompt strong {
+    color: #e0f2fe;
+    font-size: 0.76rem;
+  }
+
   .note-search input,
   .note-search select,
+  .note-links-editor input,
+  .note-links-editor select,
   .note-title-input,
   .note-tags-editor input,
   .free-note-content {
@@ -159,11 +262,10 @@
   .note-tags-editor input { min-height: 36px; }
   .note-tags-editor { color: #cbd5e1; font-size: 0.75rem; }
   .note-tag-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
-  .note-tag-chips button, .note-mode-switch button { border: 1px solid var(--border-color, #d5dbe5); border-radius: 999px; padding: 0.35rem 0.7rem; background: transparent; color: inherit; cursor: pointer; }
+  .note-tag-chips button, .note-mode-switch button { min-height: 32px; border-radius: 999px; padding: 0.35rem 0.7rem; }
   .note-mode-switch { margin: 0.75rem 0; }
   .note-format-toolbar { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-  .note-format-toolbar button { padding: 0.35rem 0.6rem; border: 1px solid rgba(148, 163, 184, 0.24); border-radius: 6px; background: #111b2d; color: #cbd5e1; cursor: pointer; font-size: 0.7rem; }
-  .note-format-toolbar button:hover { border-color: #38bdf8; color: #f8fafc; }
+  .note-format-toolbar button { min-height: 32px; padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.7rem; }
   .note-mode-switch .active { background: var(--primary-color, #3157c8); color: white; }
   .markdown-preview { min-height: 16rem; padding: 1rem; overflow: auto; border: 1px solid var(--border-color, #d5dbe5); border-radius: 0.6rem; }
   .markdown-preview pre { padding: 0.75rem; overflow: auto; background: #f2f4f7; border-radius: 0.4rem; }
@@ -325,6 +427,12 @@
     .markdown-preview {
       min-width: 0;
       overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 480px) {
+      .note-links-editor {
+        grid-template-columns: 1fr;
+      }
     }
   }
 }

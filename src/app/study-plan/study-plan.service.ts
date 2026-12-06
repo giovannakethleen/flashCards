@@ -19,6 +19,7 @@ export interface StudyActivity {
   lesson_reference: string | null;
   plan_name: string | null;
   course_lesson_id?: string | null;
+  completion_note?: string | null;
   status: StudyActivityStatus;
 }
 
@@ -36,10 +37,18 @@ export interface StudyNote {
   content: string;
   updated_at: string;
   tags: string[];
+  linked_date: string | null;
+  course_lesson_id: string | null;
+}
+
+export interface ActivityTimerState {
+  activityId: string;
+  startedAt: number;
 }
 
 @Injectable({ providedIn: 'root' })
 export class StudyPlanService {
+  private readonly activityTimerStorageKey = 'study-activity-timer-v1';
   constructor(private readonly auth: AuthService) {}
 
   private getClient() {
@@ -62,13 +71,26 @@ export class StudyPlanService {
     return user;
   }
 
+  private noteErrorMessage(
+    error: { code?: string; message?: string },
+    fallback: string,
+  ) {
+    if (
+      ['PGRST204', '42703'].includes(error.code ?? '') &&
+      /linked_date|course_lesson_id/i.test(error.message ?? '')
+    ) {
+      return 'Atualize o banco executando course-progress.sql e depois study-notes.sql no SQL Editor do Supabase.';
+    }
+    return error.message || fallback;
+  }
+
   async listActivities(startDate: string, endDate: string): Promise<StudyActivity[]> {
     const client = this.getClient();
     const user = this.getCurrentUser();
     const { data, error } = await client
       .from('study_plan_activities')
       .select(
-        'id, title, activity_type, starts_on, start_time, duration_minutes, actual_duration_minutes, lesson_reference, plan_name, status, course_lesson_id',
+        'id, title, activity_type, starts_on, start_time, duration_minutes, actual_duration_minutes, lesson_reference, plan_name, status, course_lesson_id, completion_note',
       )
       .eq('user_id', user.id)
       .gte('starts_on', startDate)
@@ -157,18 +179,23 @@ export class StudyPlanService {
     const user = this.getCurrentUser();
     const { data, error } = await client
       .from('study_notes')
-      .select('id, title, content, updated_at, tags')
+      .select('id, title, content, updated_at, tags, linked_date, course_lesson_id')
       .eq('user_id', user.id)
       .order('updated_at', { ascending: false });
 
     if (error) {
-      throw new Error(error.message || 'Não foi possível carregar suas notas.');
+      throw new Error(this.noteErrorMessage(error, 'Não foi possível carregar suas notas.'));
     }
 
     return (data ?? []) as StudyNote[];
   }
 
-  async createNote(title: string, content = ''): Promise<StudyNote> {
+  async createNote(
+    title: string,
+    content = '',
+    linkedDate: string | null = null,
+    courseLessonId: string | null = null,
+  ): Promise<StudyNote> {
     const client = this.getClient();
     const user = this.getCurrentUser();
     const { data, error } = await client
@@ -178,28 +205,48 @@ export class StudyPlanService {
         title: title.trim(),
         content,
         tags: [],
+        linked_date: linkedDate,
+        course_lesson_id: courseLessonId,
       })
-      .select('id, title, content, updated_at, tags')
+      .select('id, title, content, updated_at, tags, linked_date, course_lesson_id')
       .single();
 
     if (error || !data) {
-      throw new Error(error?.message || 'Não foi possível criar a nota.');
+      throw new Error(
+        error
+          ? this.noteErrorMessage(error, 'Não foi possível criar a nota.')
+          : 'Não foi possível criar a nota.',
+      );
     }
 
     return data as StudyNote;
   }
 
-  async updateNote(noteId: string, title: string, content: string, tags: string[]): Promise<void> {
+  async updateNote(
+    noteId: string,
+    title: string,
+    content: string,
+    tags: string[],
+    linkedDate: string | null,
+    courseLessonId: string | null,
+  ): Promise<void> {
     const client = this.getClient();
     const user = this.getCurrentUser();
     const { error } = await client
       .from('study_notes')
-      .update({ title: title.trim(), content, tags, updated_at: new Date().toISOString() })
+      .update({
+        title: title.trim(),
+        content,
+        tags,
+        linked_date: linkedDate || null,
+        course_lesson_id: courseLessonId || null,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', noteId)
       .eq('user_id', user.id);
 
     if (error) {
-      throw new Error(error.message || 'Não foi possível salvar a nota.');
+      throw new Error(this.noteErrorMessage(error, 'Não foi possível salvar a nota.'));
     }
   }
 
@@ -251,6 +298,49 @@ export class StudyPlanService {
     if (error) {
       throw new Error(error.message || 'Não foi possível salvar as atividades da semana.');
     }
+  }
+
+  async replaceFutureWeeklyTemplate(
+    startDate: string,
+    endDate: string,
+    activities: StudyActivityInput[],
+  ): Promise<number> {
+    const { data, error } = await this.getClient().rpc('replace_future_weekly_template', {
+      p_start_date: startDate,
+      p_end_date: endDate,
+      p_activities: activities,
+    });
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        throw new Error('Atualize o banco executando supabase/study-plan-weekly-template.sql no SQL Editor.');
+      }
+      throw new Error(error.message || 'Não foi possível substituir a rotina futura.');
+    }
+    return Number(data) || 0;
+  }
+
+  async countFutureWeeklyTemplate(startDate: string): Promise<{ pending: number; completed: number }> {
+    const client = this.getClient();
+    const user = this.getCurrentUser();
+    const [pending, completed] = await Promise.all([
+      client
+        .from('study_plan_activities')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('plan_name', 'Rotina semanal')
+        .gte('starts_on', startDate)
+        .neq('status', 'completed'),
+      client
+        .from('study_plan_activities')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('plan_name', 'Rotina semanal')
+        .gte('starts_on', startDate)
+        .eq('status', 'completed'),
+    ]);
+    if (pending.error) throw new Error(pending.error.message || 'Não foi possível contar a rotina futura.');
+    if (completed.error) throw new Error(completed.error.message || 'Não foi possível contar as atividades concluídas.');
+    return { pending: pending.count ?? 0, completed: completed.count ?? 0 };
   }
 
   async createMonthlyPlan(
@@ -321,18 +411,41 @@ export class StudyPlanService {
     if (error) {
       throw new Error(error.message || 'Não foi possível atualizar o status da atividade.');
     }
+    if (status === 'skipped' || status === 'postponed') this.clearActivityTimer(activityId);
+  }
+
+  async completeActivity(activityId: string, actualMinutes: number | null, note = ''): Promise<void> {
+    if (actualMinutes !== null && (!Number.isInteger(actualMinutes) || actualMinutes < 1 || actualMinutes > 1440)) {
+      throw new Error('Informe um tempo real entre 1 e 1440 minutos.');
+    }
+    if (note.length > 5000) throw new Error('A observação deve ter no máximo 5.000 caracteres.');
+    const { error } = await this.getClient().rpc('complete_study_plan_activity', {
+      p_activity_id: activityId,
+      p_actual_minutes: actualMinutes,
+      p_note: note.trim() || null,
+    });
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') {
+        throw new Error('Execute novamente supabase/study-plan-course-completion.sql para habilitar o registro rápido.');
+      }
+      throw new Error(error.message || 'Não foi possível concluir a atividade.');
+    }
+    this.clearActivityTimer(activityId);
   }
 
   async setLessonActivityStatus(activity: StudyActivity, status: StudyActivityStatus): Promise<void> {
-    if (activity.activity_type === 'study_lesson' && status === 'completed' && !activity.course_lesson_id) {
-      throw new Error('Vincule esta atividade a uma lição do curso antes de concluí-la.');
-    }
-    if (!activity.course_lesson_id || status === 'completed') {
-      if (status === 'completed' && activity.course_lesson_id) {
-        const { error } = await this.getClient().rpc('complete_lesson', { p_lesson_id: activity.course_lesson_id });
-        if (error) throw new Error(error.message);
-        return;
+    if (status === 'completed') {
+      if (activity.activity_type === 'study_lesson' && !activity.course_lesson_id) {
+        throw new Error('Vincule esta atividade a uma lição do curso antes de concluí-la.');
       }
+      await this.completeActivity(
+        activity.id,
+        activity.actual_duration_minutes,
+        activity.completion_note ?? '',
+      );
+      return;
+    }
+    if (!activity.course_lesson_id) {
       await this.updateStatus(activity.id, status);
       return;
     }
@@ -341,6 +454,36 @@ export class StudyPlanService {
       if (error) throw new Error(error.message);
     }
     await this.updateStatus(activity.id, status);
+  }
+
+  readActivityTimer(): ActivityTimerState | null {
+    const value = localStorage.getItem(this.activityTimerStorageKey);
+    if (!value) return null;
+    try {
+      const state = JSON.parse(value) as ActivityTimerState;
+      return state.activityId && Number.isFinite(state.startedAt) ? state : null;
+    } catch {
+      return null;
+    }
+  }
+
+  startActivityTimer(activityId: string): void {
+    const current = this.readActivityTimer();
+    if (current && current.activityId !== activityId) {
+      throw new Error('Já existe outra atividade cronometrada. Registre-a antes de iniciar uma nova.');
+    }
+    if (!current) {
+      localStorage.setItem(
+        this.activityTimerStorageKey,
+        JSON.stringify({ activityId, startedAt: Date.now() }),
+      );
+    }
+  }
+
+  clearActivityTimer(activityId?: string): void {
+    const current = this.readActivityTimer();
+    if (activityId && current?.activityId !== activityId) return;
+    localStorage.removeItem(this.activityTimerStorageKey);
   }
 
   async deleteActivity(activityId: string): Promise<void> {
@@ -355,5 +498,6 @@ export class StudyPlanService {
     if (error) {
       throw new Error(error.message || 'Não foi possível excluir a atividade.');
     }
+    this.clearActivityTimer(activityId);
   }
 }

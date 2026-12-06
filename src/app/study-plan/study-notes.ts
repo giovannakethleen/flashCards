@@ -1,9 +1,10 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { FlashcardGenerationService } from '../core/flashcard-generation.service';
 import { features } from '../core/features';
+import { CourseProgressService, type CourseLesson } from './course-progress.service';
 import { StudyPlanService, type StudyNote } from './study-plan.service';
 
 @Component({
@@ -16,6 +17,7 @@ import { StudyPlanService, type StudyNote } from './study-plan.service';
 export class StudyNotesComponent implements OnInit, OnDestroy {
   readonly features = features;
   notes: StudyNote[] = [];
+  courseLessons: CourseLesson[] = [];
   selectedNote: StudyNote | null = null;
   noteSearch = '';
   noteTagFilter = '';
@@ -23,6 +25,8 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
   notePreview = false;
   private noteTextarea?: HTMLTextAreaElement;
   notesLoading = false;
+  lessonsLoading = false;
+  lessonsError = '';
   notesError = '';
   creatingNote = false;
   deletingNote = false;
@@ -33,16 +37,26 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
   explainingNote = false;
   private freeNoteTimer: ReturnType<typeof setTimeout> | null = null;
   private freeNoteSaveVersion = 0;
+  linkedActivityDate = '';
+  linkedActivityLessonId = '';
+  linkedActivityReference = '';
 
   constructor(
     private readonly service: StudyPlanService,
+    private readonly courseProgress: CourseProgressService,
     private readonly flashcardGeneration: FlashcardGenerationService,
     private readonly router: Router,
+    private readonly route: ActivatedRoute,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
+    const date = this.route.snapshot.queryParamMap.get('date') ?? '';
+    this.linkedActivityDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '';
+    this.linkedActivityLessonId = this.route.snapshot.queryParamMap.get('lesson') ?? '';
+    this.linkedActivityReference = this.route.snapshot.queryParamMap.get('reference') ?? '';
     void this.loadNotes();
+    void this.loadCourseLessons();
   }
 
   ngOnDestroy() {
@@ -53,6 +67,8 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
         this.selectedNote.title,
         this.selectedNote.content,
         this.selectedNote.tags ?? [],
+        this.selectedNote.linked_date,
+        this.selectedNote.course_lesson_id,
       ).catch((error: unknown) => {
         this.freeNoteStatus =
           error instanceof Error ? error.message : 'Não foi possível salvar a nota.';
@@ -67,6 +83,39 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
   }
 
   get allNoteTags() { return [...new Set(this.notes.flatMap((note) => note.tags ?? []))].sort(); }
+
+  get hasLinkedActivityContext() {
+    return Boolean(this.linkedActivityDate || this.linkedActivityLessonId || this.linkedActivityReference);
+  }
+
+  courseLessonLabel(lessonId: string | null) {
+    if (!lessonId) return '';
+    const lesson = this.courseLessons.find((item) => item.id === lessonId);
+    return lesson
+      ? `Nível ${lesson.level} · unidade ${lesson.unit} · lição ${lesson.lesson}`
+      : 'Lição indisponível';
+  }
+
+  formatLinkedDate(value: string) {
+    const date = new Date(`${value}T12:00:00`);
+    return Number.isNaN(date.getTime())
+      ? value
+      : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+  }
+
+  async loadCourseLessons() {
+    this.lessonsLoading = true;
+    this.lessonsError = '';
+    try {
+      this.courseLessons = await this.courseProgress.listLessons();
+    } catch (error) {
+      this.lessonsError =
+        error instanceof Error ? error.message : 'Não foi possível carregar as lições do curso.';
+    } finally {
+      this.lessonsLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
 
   addNoteTag(event?: Event) {
     event?.preventDefault();
@@ -142,7 +191,14 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
       clearTimeout(this.freeNoteTimer);
       this.freeNoteTimer = null;
       void this.service
-        .updateNote(previous.id, previous.title, previous.content, previous.tags ?? [])
+        .updateNote(
+          previous.id,
+          previous.title,
+          previous.content,
+          previous.tags ?? [],
+          previous.linked_date,
+          previous.course_lesson_id,
+        )
         .catch((error: unknown) => {
           this.notesError = error instanceof Error ? error.message : 'Não foi possível salvar a nota.';
           this.changeDetector.markForCheck();
@@ -174,6 +230,40 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
     }
   }
 
+  async createLinkedNote() {
+    if (this.creatingNote) return;
+    this.creatingNote = true;
+    this.notesError = '';
+    try {
+      const lesson = this.courseLessons.find((item) => item.id === this.linkedActivityLessonId);
+      if (this.linkedActivityLessonId && !lesson) {
+        this.notesError =
+          this.lessonsError || 'A lição desta atividade ainda não está disponível para vincular.';
+        return;
+      }
+      const reference =
+        this.linkedActivityReference ||
+        (lesson ? `Nível ${lesson.level}, unidade ${lesson.unit}, lição ${lesson.lesson}` : '');
+      const title = reference ? `Atividade: ${reference}` : 'Nota do dia';
+      const note = await this.service.createNote(
+        title,
+        '',
+        this.linkedActivityDate || null,
+        lesson?.id ?? null,
+      );
+      this.notes = [note, ...this.notes];
+      this.selectedNote = note;
+      this.noteSearch = '';
+      this.noteExplanation = '';
+    } catch (error) {
+      this.notesError =
+        error instanceof Error ? error.message : 'Não foi possível criar a nota da atividade.';
+    } finally {
+      this.creatingNote = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
   scheduleNoteSave() {
     const note = this.selectedNote;
     if (!note) {
@@ -187,7 +277,14 @@ export class StudyNotesComponent implements OnInit, OnDestroy {
     this.freeNoteTimer = setTimeout(() => {
       this.freeNoteTimer = null;
       void this.service
-        .updateNote(note.id, note.title, note.content, note.tags ?? [])
+        .updateNote(
+          note.id,
+          note.title,
+          note.content,
+          note.tags ?? [],
+          note.linked_date,
+          note.course_lesson_id,
+        )
         .then(() => {
           note.updated_at = new Date().toISOString();
           this.notes = [...this.notes].sort((a, b) => b.updated_at.localeCompare(a.updated_at));

@@ -125,6 +125,7 @@ export class SpeakingHistoryService {
     }
     const messagesBySession = new Map<string, SpeakingMessage[]>();
     for (const message of (messageData ?? []) as SpeakingMessage[]) {
+      if (!message.content.trim()) continue;
       const list = messagesBySession.get(message.session_id) ?? [];
       list.push(message);
       messagesBySession.set(message.session_id, list);

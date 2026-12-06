@@ -39,9 +39,17 @@ export const routes: Routes = [
         path: 'quiz',
         loadComponent: () => import('./quiz/quiz').then((m) => m.QuizComponent),
       },
+      {
+        path: 'progress',
+        loadComponent: () => import('./progress/progress').then((m) => m.ProgressComponent),
+      },
+      {
+        path: 'settings',
+        loadComponent: () => import('./settings/settings').then((m) => m.SettingsComponent),
+      },
       { path: 'plano', loadComponent: () => import('./study-plan/study-plan').then((m) => m.StudyPlanComponent) },
       { path: 'study-plan', redirectTo: 'plano' },
-      { path: 'study-notes', loadComponent: () => import('./study-plan/study-notes').then((m) => m.StudyNotesComponent) },
+      { path: 'study-notes', redirectTo: 'plano' },
       { path: 'speaking/history', loadComponent: () => import('./teste/speaking-history').then((m) => m.SpeakingHistoryComponent) },
       { path: 'speaking', loadComponent: () => import('./teste/teste').then((m) => m.TesteComponent) },
       { path: 'teste', redirectTo: 'speaking' },

@@ -8,8 +8,6 @@
         <h1>
           @if (mode === 'login') {
             Entrar
-          } @else if (mode === 'signup') {
-            Criar conta
           } @else {
             Recuperar senha
           }
@@ -28,7 +26,7 @@
           <input type="email" [(ngModel)]="email" placeholder="nome@email.com" />
         </label>
 
-        @if (mode !== 'reset') {
+        @if (mode === 'login') {
           <label>
             <span>Senha</span>
             <input type="password" [(ngModel)]="password" placeholder="Sua senha" />
@@ -39,19 +37,13 @@
           {{
             mode === 'login'
               ? 'Entrar'
-              : mode === 'signup'
-                ? 'Criar conta'
-                : 'Enviar link de recuperação'
+            : 'Enviar link de recuperação'
           }}
         </button>
 
         <div class="links">
           @if (mode !== 'login') {
             <button type="button" class="link" (click)="switchMode('login')">Já tenho conta</button>
-          }
-
-          @if (mode !== 'signup') {
-            <button type="button" class="link" (click)="switchMode('signup')">Criar nova conta</button>
           }
 
           @if (mode !== 'reset') {

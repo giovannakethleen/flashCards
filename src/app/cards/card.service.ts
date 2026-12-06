@@ -5,6 +5,7 @@ import { CardAnalyticsService } from './card-analytics.service';
 import { CardBackupService } from './card-backup.service';
 
 import type {
+  DailyStudyDeck,
   DailyActivity,
   DifficultCard,
   FlashcardInput,
@@ -13,6 +14,7 @@ import type {
   WeeklyLearningProgress,
 } from './card.models';
 export type {
+  DailyStudyDeck,
   DailyActivity,
   DifficultCard,
   FlashcardInput,
@@ -106,6 +108,126 @@ export class CardService {
     }
 
     return (data ?? []) as FlashcardRecord[];
+  }
+
+  async getDailyStudyCards(
+    limit = 30,
+    maxNewCards = 10,
+    difficultOnly = false,
+  ): Promise<DailyStudyDeck> {
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      !Number.isInteger(maxNewCards) ||
+      maxNewCards < 0 ||
+      maxNewCards > limit
+    ) {
+      throw new Error('A meta diária de cartões informada é inválida.');
+    }
+
+    const client = this.access.getClient();
+    const user = this.access.getCurrentUser();
+    const appDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+    }).format(new Date());
+    const dayStart = new Date(`${appDate}T00:00:00-03:00`);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const { data: activityData, error: activityError } = await client
+      .from('flashcard_activity')
+      .select('card_id')
+      .eq('user_id', user.id)
+      .eq('activity_type', 'card_reviewed')
+      .gte('occurred_at', dayStart.toISOString())
+      .lt('occurred_at', dayEnd.toISOString())
+      .order('occurred_at', { ascending: true })
+      .limit(limit);
+
+    if (activityError) {
+      throw new Error(activityError.message || 'Não foi possível verificar seus estudos de hoje.');
+    }
+
+    const activities = (activityData ?? []) as Array<{ card_id: string | null }>;
+    const studiedToday = activities.length;
+    const reviewSlots = Math.max(0, limit - studiedToday);
+    const cardReviewCounts = new Map<string, number>();
+    for (const activity of activities) {
+      if (activity.card_id) {
+        cardReviewCounts.set(
+          activity.card_id,
+          (cardReviewCounts.get(activity.card_id) ?? 0) + 1,
+        );
+      }
+    }
+
+    const reviewedCardIds = [...cardReviewCounts.keys()];
+    let newCardsStudiedToday = 0;
+    if (reviewedCardIds.length) {
+      const { data: reviewedCards, error: reviewedCardsError } = await client
+        .from('flashcards')
+        .select('id, review_count')
+        .eq('user_id', user.id)
+        .in('id', reviewedCardIds);
+      if (reviewedCardsError) {
+        throw new Error(
+          reviewedCardsError.message || 'Não foi possível verificar os novos cartões estudados.',
+        );
+      }
+      const reviewCounts = new Map(
+        ((reviewedCards ?? []) as Array<{ id: string; review_count: number | null }>).map(
+          (card) => [card.id, card.review_count ?? 0],
+        ),
+      );
+      // Matching counts show the card had no reviews before today.
+      newCardsStudiedToday = [...cardReviewCounts].filter(
+        ([cardId, count]) => reviewCounts.get(cardId) === count,
+      ).length;
+    }
+
+    const dueCards = reviewSlots && !difficultOnly ? await this.getDueCards() : [];
+    const dueReviews = dueCards.filter(
+      (card) => (card.review_count ?? 0) > 0 || Boolean(card.last_reviewed_at),
+    );
+    const selectedReviews = difficultOnly
+      ? reviewSlots
+        ? (await this.analytics.getDifficultCards(limit))
+            .filter((card) => !cardReviewCounts.has(card.id))
+            .slice(0, reviewSlots)
+        : []
+      : dueReviews.slice(0, reviewSlots);
+    const remainingSlots = reviewSlots - selectedReviews.length;
+    const remainingNewCards = difficultOnly
+      ? 0
+      : Math.max(0, maxNewCards - newCardsStudiedToday);
+    const newCardLimit = Math.min(remainingNewCards, remainingSlots);
+
+    if (!newCardLimit) {
+      return {
+        cards: selectedReviews,
+        studiedToday,
+        newCardsStudiedToday,
+        dailyLimit: limit,
+      };
+    }
+
+    const { data, error } = await client
+      .from('flashcards')
+      .select('*')
+      .eq('user_id', user.id)
+      .or('review_count.eq.0,review_count.is.null')
+      .is('last_reviewed_at', null)
+      .order('created_at', { ascending: true })
+      .limit(newCardLimit);
+
+    if (error) {
+      throw new Error(error.message || 'Não foi possível carregar cartões novos para hoje.');
+    }
+
+    return {
+      cards: [...selectedReviews, ...((data ?? []) as FlashcardRecord[])],
+      studiedToday,
+      newCardsStudiedToday,
+      dailyLimit: limit,
+    };
   }
 
   async getAllCards(): Promise<FlashcardRecord[]> {

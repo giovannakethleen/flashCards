@@ -20,6 +20,13 @@ export interface FlashcardRecord extends FlashcardInput {
   updated_at?: string;
 }
 
+export interface DailyStudyDeck {
+  cards: FlashcardRecord[];
+  studiedToday: number;
+  newCardsStudiedToday: number;
+  dailyLimit: number;
+}
+
 export interface DailyActivity {
   date: string;
   cardsAdded: number;
@@ -48,4 +55,3 @@ export interface LearningInsights {
   difficultCards: DifficultCard[];
   weeklyProgress: WeeklyLearningProgress[];
 }
-

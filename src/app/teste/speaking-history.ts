@@ -62,4 +62,21 @@ export class SpeakingHistoryComponent implements OnInit {
   toggleSession(sessionId: string) {
     this.expandedSessionId = this.expandedSessionId === sessionId ? '' : sessionId;
   }
+
+  durationLabel(session: SpeakingHistoryEntry) {
+    let minutes = session.minutes;
+    if (minutes === null && session.finished_at) {
+      const duration =
+        new Date(session.finished_at).getTime() - new Date(session.started_at).getTime();
+      if (Number.isFinite(duration) && duration > 0) {
+        minutes = Math.max(1, Math.round(duration / 60_000));
+      }
+    }
+
+    return minutes === null ? 'Duração indisponível' : `${minutes} min`;
+  }
+
+  messageCountLabel(count: number) {
+    return count === 1 ? '1 mensagem' : `${count} mensagens`;
+  }
 }

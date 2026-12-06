@@ -2,7 +2,13 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angula
 import { FormsModule } from '@angular/forms';
 import { StudyPlanCalendar, type CalendarView, type CalendarDay } from './study-plan-calendar';
 import { MyCourseComponent } from './my-course';
-import { CourseProgressService, type CourseLesson } from './course-progress.service';
+import {
+  CourseProgressService,
+  COURSE_GOAL_LESSON_COUNT,
+  summarizeCourseProgress,
+  type CourseLesson,
+  type Goal,
+} from './course-progress.service';
 import { features } from '../core/features';
 
 import { Router } from '@angular/router';
@@ -30,6 +36,8 @@ interface ActivityForm {
   course_lesson_id: string;
 }
 
+type CalendarSourceState = 'loading' | 'ready' | 'empty' | 'error';
+
 @Component({
   selector: 'app-study-plan',
   standalone: true,
@@ -41,6 +49,7 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   readonly courseProgress = inject(CourseProgressService);
   private readonly calendar = inject(StudyPlanCalendar);
   readonly weekdayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  readonly calendarWeekdayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   readonly activityTypes: Array<{ value: StudyActivityType; label: string }> = [
     { value: 'study_lesson', label: 'Estudar unidade ou lição' },
     { value: 'ef_review', label: 'Revisão ativa do conteúdo EF' },
@@ -52,18 +61,23 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
 
   view: CalendarView = 'week';
   courseLessons: CourseLesson[] = [];
+  courseGoal: Goal | null = null;
+  courseProgressError = '';
+  courseLoading = true;
   courseExpanded = false;
   weeklyTemplateOpen = true;
   weeklyTemplate = [
-    { activity_type: 'study_lesson' as StudyActivityType, duration_minutes: 120, days: [1, 2, 3, 4, 5] },
-    { activity_type: 'conversation_class' as StudyActivityType, duration_minutes: 45, days: [1, 3, 5, 6] },
-    { activity_type: 'watch_video' as StudyActivityType, duration_minutes: 30, days: [2, 4, 6] },
-    { activity_type: 'write_english' as StudyActivityType, duration_minutes: 30, days: [2, 4, 6] },
-    { activity_type: 'flashcard_review' as StudyActivityType, duration_minutes: 20, days: [1, 2, 3, 4, 5, 6] },
-    { activity_type: 'ef_review' as StudyActivityType, duration_minutes: 24, days: [1, 2, 3, 4, 5] },
+    { activity_type: 'study_lesson' as StudyActivityType, duration_minutes: 45, days: [1, 3, 5] },
+    { activity_type: 'conversation_class' as StudyActivityType, duration_minutes: 45, days: [6] },
+    { activity_type: 'watch_video' as StudyActivityType, duration_minutes: 30, days: [2] },
+    { activity_type: 'write_english' as StudyActivityType, duration_minutes: 30, days: [2] },
+    { activity_type: 'flashcard_review' as StudyActivityType, duration_minutes: 25, days: [1, 2, 3, 4, 5] },
+    { activity_type: 'ef_review' as StudyActivityType, duration_minutes: 30, days: [2, 4] },
   ];
   templateMessage = '';
   templateSaving = false;
+  replacementPreview: { startDate: string; endDate: string; pendingCount: number; completedCount: number; newCount: number } | null = null;
+  private pendingTemplateActivities: StudyActivityInput[] = [];
   openActionMenuId = '';
   displayedDate = this.calendar.startOfDay(new Date());
   selectedDate = this.calendar.formatDate(new Date());
@@ -73,6 +87,16 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   scheduledReviews: ScheduledReview[] = [];
   dailyActivity: DailyActivity[] = [];
   loading = true;
+  calendarSourceStates: Record<'activities' | 'reviews' | 'cards', CalendarSourceState> = {
+    activities: 'loading',
+    reviews: 'loading',
+    cards: 'loading',
+  };
+  calendarSourceErrors: Record<'activities' | 'reviews' | 'cards', string> = {
+    activities: '',
+    reviews: '',
+    cards: '',
+  };
   saving = false;
   errorMessage = '';
   formError = '';
@@ -115,6 +139,8 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   async loadCalendar() {
     this.loading = true;
     this.errorMessage = '';
+    this.calendarSourceStates = { activities: 'loading', reviews: 'loading', cards: 'loading' };
+    this.calendarSourceErrors = { activities: '', reviews: '', cards: '' };
     this.updateCalendarDays();
     void this.loadDayNote(this.selectedDate);
 
@@ -124,20 +150,47 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
       const endDate = this.calendar.formatDate(new Date(endExclusive.getTime() - 86400000));
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       const [activities, reviews, dailyActivity] = await Promise.all([
-        this.service.listActivities(startDate, endDate),
-        this.service.listScheduledReviews(start, endExclusive),
-        this.cardService.getActivityCalendar(startDate, endDate, timeZone),
+        this.loadCalendarSource('activities', 'Atividades do plano', () => this.service.listActivities(startDate, endDate)),
+        this.loadCalendarSource('reviews', 'Revisões previstas', () => this.service.listScheduledReviews(start, endExclusive)),
+        this.loadCalendarSource('cards', 'Histórico de cartões', () => this.cardService.getActivityCalendar(startDate, endDate, timeZone)),
       ]);
       this.activities = activities;
       this.scheduledReviews = reviews;
       this.dailyActivity = dailyActivity;
     } catch (error) {
-      this.errorMessage =
-        error instanceof Error ? error.message : 'Não foi possível carregar seu plano de estudos.';
+      this.errorMessage = this.errorText(error);
     } finally {
       this.loading = false;
       this.changeDetector.markForCheck();
     }
+  }
+
+  private async loadCalendarSource<T>(
+    key: 'activities' | 'reviews' | 'cards',
+    label: string,
+    load: () => Promise<T[]>,
+  ): Promise<T[]> {
+    try {
+      const items = await this.withTimeout(load(), label);
+      this.calendarSourceStates[key] = items.length ? 'ready' : 'empty';
+      return items;
+    } catch (error) {
+      this.calendarSourceStates[key] = 'error';
+      this.calendarSourceErrors[key] = this.errorText(error);
+      return [];
+    } finally {
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`${label} demorou mais de 15 segundos para responder.`)), 15000);
+      promise.then(
+        value => { clearTimeout(timeout); resolve(value); },
+        error => { clearTimeout(timeout); reject(error); },
+      );
+    });
   }
 
   private updateCalendarDays() {
@@ -152,38 +205,117 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   }
 
   async loadCourseLessons() {
-    try { this.courseLessons = (await this.courseProgress.load()).lessons; }
-    catch (error) { this.errorMessage = error instanceof Error ? error.message : 'Não foi possível carregar as lições.'; }
+    this.courseLoading = true;
+    this.courseProgressError = '';
+    try {
+      const data = await this.courseProgress.load();
+      this.courseLessons = data.lessons;
+      this.courseGoal = data.goal;
+      if (!data.goal) this.courseProgressError = 'A meta do curso não foi encontrada. Rode supabase/course-progress.sql no SQL Editor.';
+    } catch (error) {
+      this.courseProgressError = error instanceof Error ? error.message : 'Não foi possível carregar as lições.';
+    } finally {
+      this.courseLoading = false;
+      this.changeDetector.markForCheck();
+    }
   }
 
-  get nextCourseLesson() { return this.courseLessons.find(item => item.kind === 'lesson' && item.level >= 2 && item.level <= 6 && !item.completed_at) ?? null; }
+  get courseProgressSummary() { return summarizeCourseProgress(this.courseLessons); }
+  get nextCourseLesson() { return this.courseProgressSummary.nextLesson; }
   get levelMilestones() {
-    const pending = this.courseLessons
-      .filter(item => item.level >= 2 && item.level <= 6 && !item.completed_at)
-      .sort((a, b) => a.level - b.level || (a.kind === 'progress_test' ? 1 : 0) - (b.kind === 'progress_test' ? 1 : 0) || a.unit - b.unit || a.lesson - b.lesson);
-    let completedSlots = 0;
     const milestones: Array<{ level: number; date: string }> = [];
+    const pending = this.courseLessons
+      .filter(item => item.kind === 'lesson' && item.level >= 2 && item.level <= 6 && !item.completed_at)
+      .sort((a, b) => a.level - b.level || (a.kind === 'progress_test' ? 1 : 0) - (b.kind === 'progress_test' ? 1 : 0) || a.unit - b.unit || a.lesson - b.lesson);
+    const departureDate = this.courseGoal?.departure_date_confirmed
+      ? this.courseGoal.departure_date
+      : '';
+    if (!pending.length || !departureDate) return milestones;
+
+    const start = this.calendar.parseDate(this.courseProgress.today());
+    const weekdays: string[] = [];
+    for (let offset = 0; ; offset++) {
+      const date = this.calendar.addDays(start, offset);
+      const dateString = this.calendar.formatDate(date);
+      if (dateString > departureDate) break;
+      const weekday = date.getDay();
+      if (weekday >= 1 && weekday <= 5) weekdays.push(dateString);
+    }
+    if (!weekdays.length) return milestones;
+
+    let completedSlots = 0;
     for (const level of [2, 3, 4, 5, 6]) {
       completedSlots += pending.filter(item => item.level === level).length;
       if (!completedSlots) continue;
-      let slot = 0;
-      let offset = 0;
-      let date = this.courseProgress.today();
-      while (slot < completedSlots) {
-        date = this.courseProgress.dateOffset(offset++);
-        const weekday = new Date(`${date}T12:00:00`).getDay();
-        if (weekday >= 1 && weekday <= 5) slot++;
-      }
+      const weekdayIndex = Math.min(
+        weekdays.length - 1,
+        Math.ceil(completedSlots * weekdays.length / pending.length) - 1,
+      );
+      const date = weekdays[weekdayIndex];
       milestones.push({ level, date });
     }
     return milestones;
   }
-  get currentCourseLevel() { return this.nextCourseLesson?.level ?? 7; }
-  get completedCourseLessons() { return this.courseLessons.filter(item => item.kind === 'lesson' && item.level >= 2 && item.level <= 6 && item.completed_at).length; }
-  get courseProgressPercent() { return Math.round(this.completedCourseLessons / 120 * 100); }
+  get currentCourseLevel() { return this.courseProgressSummary.currentLevel; }
+  get completedCourseLessons() { return this.courseProgressSummary.completedLessons; }
+  get courseProgressPercent() { return Math.min(100, Math.round(this.completedCourseLessons / COURSE_GOAL_LESSON_COUNT * 100)); }
   get weeklyTemplateHours() {
-    const minutes = this.weeklyTemplate.reduce((total, rule) => total + rule.duration_minutes * rule.days.length, 0);
+    return this.formatHours(this.weeklyTemplateMinutes);
+  }
+  get weeklyGoalLabel() {
+    return this.courseGoal
+      ? this.formatHours(this.courseGoal.weekly_minutes_goal)
+      : '—';
+  }
+  private formatHours(minutes: number) {
     return (minutes / 60).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  }
+  get weeklyTemplateMinutes() {
+    return this.weeklyTemplateDaysByType().reduce((total, item) => total + item.minutes, 0);
+  }
+  get weeklyTemplateLessonCount() {
+    return this.weeklyTemplateDaysByType().filter(item => item.activityType === 'study_lesson').length;
+  }
+  get weeklyTemplateConversationCount() {
+    return this.weeklyTemplateDaysByType().filter(item => item.activityType === 'conversation_class').length;
+  }
+  private weeklyTemplateDaysByType() {
+    const scheduled: Array<{ activityType: StudyActivityType; minutes: number }> = [];
+    for (let weekday = 0; weekday < 7; weekday++) {
+      const types = new Set(this.weeklyTemplate.filter(rule => rule.days.includes(weekday)).map(rule => rule.activity_type));
+      for (const activityType of types) {
+        const rule = this.weeklyTemplate.find(item => item.activity_type === activityType && item.days.includes(weekday));
+        if (rule) scheduled.push({ activityType, minutes: rule.duration_minutes });
+      }
+    }
+    return scheduled;
+  }
+  get requiredLessonsPerWeek() {
+    if (!this.courseGoal?.departure_date_confirmed) return 0;
+    const daysLeft = Math.ceil(
+      (this.calendar.parseDate(this.courseGoal.departure_date).getTime() - this.calendar.parseDate(this.courseProgress.today()).getTime()) / 86400000,
+    );
+    const remaining = Math.max(0, COURSE_GOAL_LESSON_COUNT - this.completedCourseLessons);
+    return daysLeft > 0 ? Math.ceil(remaining * 7 / daysLeft) : 0;
+  }
+  get routineWarnings() {
+    if (!this.courseGoal) return [];
+    const warnings: string[] = [];
+    const weeklyTargetMinutes = this.courseGoal.weekly_minutes_goal;
+    if (this.weeklyTemplateMinutes < weeklyTargetMinutes) {
+      warnings.push(`A rotina soma ${this.formatHours(this.weeklyTemplateMinutes)} h, abaixo da meta semanal de ${this.formatHours(weeklyTargetMinutes)} h.`);
+    }
+    if (this.requiredLessonsPerWeek > this.courseGoal.weekly_lesson_goal) {
+      warnings.push(`A meta configurada de ${this.courseGoal.weekly_lesson_goal} lições por semana fica abaixo das ${this.requiredLessonsPerWeek} necessárias para a data da viagem.`);
+    }
+    const lessonTarget = Math.max(this.courseGoal.weekly_lesson_goal, this.requiredLessonsPerWeek);
+    if (this.weeklyTemplateLessonCount < lessonTarget) {
+      warnings.push(`A rotina programa ${this.weeklyTemplateLessonCount} lições EF por semana, mas a meta configurada ou o prazo exige ${lessonTarget}.`);
+    }
+    if (this.weeklyTemplateConversationCount < this.courseGoal.weekly_conversation_goal) {
+      warnings.push(`A rotina programa ${this.weeklyTemplateConversationCount} conversas por semana, abaixo da meta de ${this.courseGoal.weekly_conversation_goal}.`);
+    }
+    return warnings;
   }
   courseLessonName(item: CourseLesson) { return `Nível ${item.level} · Unidade ${item.unit} · Lição ${item.lesson}`; }
   selectCourseLesson(id: string) {
@@ -194,18 +326,46 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
   milestonesOn(date: string) { return this.levelMilestones.filter(item => item.date === date); }
   toggleTemplateDay(rule: { days: number[] }, day: number) { rule.days = rule.days.includes(day) ? rule.days.filter(value => value !== day) : [...rule.days, day]; }
 
-  async saveWeeklyTemplate() {
+  async previewWeeklyTemplate() {
     if (this.templateSaving) return;
     this.templateSaving = true;
     this.templateMessage = '';
+    this.replacementPreview = null;
     try {
-      localStorage.setItem('study-weekly-template-v4', JSON.stringify(this.weeklyTemplate));
       const today = this.courseProgress.today();
-      const start = this.courseProgress.weekStart();
-      const end = this.calendar.formatDate(this.calendar.addDays(this.calendar.parseDate(start), 6));
-      const existing = await this.service.listActivities(start, end);
-      const filled = new Set(existing.map(item => `${item.starts_on}:${item.activity_type}`));
-      const usedLessons = new Set(existing.map(item => item.course_lesson_id).filter((id): id is string => !!id));
+      const end = this.courseGoal?.departure_date_confirmed ? this.courseGoal.departure_date : '';
+      if (!end || end < today) {
+        this.templateMessage = 'Confirme uma data futura em Configurações para pré-visualizar a rotina até a viagem.';
+        return;
+      }
+      const [counts, existing] = await Promise.all([
+        this.service.countFutureWeeklyTemplate(today),
+        this.service.listActivities(today, end),
+      ]);
+      const generated = this.buildWeeklyActivities(today, end, existing);
+      this.pendingTemplateActivities = generated;
+      this.replacementPreview = {
+        startDate: today,
+        endDate: end,
+        pendingCount: counts.pending,
+        completedCount: counts.completed,
+        newCount: generated.length,
+      };
+    } catch (error) {
+      this.templateMessage = error instanceof Error ? error.message : 'Não foi possível preparar a prévia da rotina.';
+    } finally {
+      this.templateSaving = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private buildWeeklyActivities(startDate: string, endDate: string, existing: StudyActivity[]): StudyActivityInput[] {
+      const preservedRoutine = existing.filter(item => item.plan_name === 'Rotina semanal' && item.status === 'completed');
+      const filled = new Set(preservedRoutine.map(item => `${item.starts_on}:${item.activity_type}`));
+      const usedLessons = new Set(existing
+        .filter(item => item.plan_name !== 'Rotina semanal' || item.status === 'completed')
+        .map(item => item.course_lesson_id)
+        .filter((id): id is string => !!id));
       const pendingLessons = this.courseLessons
         .filter(item => item.level >= 2 && item.level <= 6 && !item.completed_at)
         .sort((a, b) => a.level - b.level || (a.kind === 'progress_test' ? 1 : 0) - (b.kind === 'progress_test' ? 1 : 0) || a.unit - b.unit || a.lesson - b.lesson);
@@ -217,8 +377,10 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
         conversation_class: 'Conversação em inglês',
       };
       const toCreate: StudyActivityInput[] = [];
-      for (let offset = 0; offset < 7; offset++) {
-        const date = this.calendar.formatDate(this.calendar.addDays(this.calendar.parseDate(start), offset));
+      const start = this.calendar.parseDate(startDate);
+      const end = this.calendar.parseDate(endDate);
+      for (let dateCursor = start; dateCursor <= end; dateCursor = this.calendar.addDays(dateCursor, 1)) {
+        const date = this.calendar.formatDate(dateCursor);
         const weekday = new Date(`${date}T12:00:00`).getDay();
         for (const rule of this.weeklyTemplate) {
           const key = `${date}:${rule.activity_type}`;
@@ -235,22 +397,47 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
             duration_minutes: rule.duration_minutes,
             actual_duration_minutes: null,
             lesson_reference: lesson ? (lesson.kind === 'progress_test' ? `EF nível ${lesson.level} · teste de progresso` : `EF ${lesson.level}.${lesson.unit}.${lesson.lesson} · aula 45 min + prática 75 min`) : null,
-            plan_name: 'Rotina semanal 20h',
-            status: date < today ? 'unrecorded' : 'planned',
+            plan_name: 'Rotina semanal',
+            status: 'planned',
             course_lesson_id: lesson?.id ?? null,
           });
           if (lesson) usedLessons.add(lesson.id);
           filled.add(key);
         }
       }
-      await this.service.saveActivities(toCreate);
-      this.templateMessage = toCreate.length
-        ? `${toCreate.length} atividade(s) adicionada(s) à semana; as existentes foram mantidas e os dias passados marcados como não registrados.`
-        : 'A rotina desta semana já está preenchida. Nenhuma atividade foi duplicada.';
-      await this.loadCalendar();
-    } catch (error) { this.templateMessage = error instanceof Error ? error.message : 'Não foi possível preencher esta semana.'; }
-    finally { this.templateSaving = false; this.changeDetector.markForCheck(); }
+      return toCreate;
   }
+
+  async confirmReplaceWeeklyTemplate() {
+    const preview = this.replacementPreview;
+    if (!preview || this.templateSaving) return;
+    this.templateSaving = true;
+    this.templateMessage = '';
+    try {
+      const removed = await this.service.replaceFutureWeeklyTemplate(
+        preview.startDate,
+        preview.endDate,
+        this.pendingTemplateActivities,
+      );
+      localStorage.setItem('study-weekly-template-v4', JSON.stringify(this.weeklyTemplate));
+      this.templateMessage = `Rotina atualizada: ${this.pendingTemplateActivities.length} atividade(s) criada(s), ${removed} futura(s) não concluída(s) substituída(s). Atividades concluídas, tarefas manuais e histórico foram preservados.`;
+      this.replacementPreview = null;
+      this.pendingTemplateActivities = [];
+      await this.loadCalendar();
+    } catch (error) {
+      this.templateMessage = error instanceof Error ? error.message : 'Não foi possível substituir a rotina futura.';
+    } finally {
+      this.templateSaving = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  cancelReplacementPreview() {
+    this.replacementPreview = null;
+    this.pendingTemplateActivities = [];
+  }
+
+  openSettings() { void this.router.navigate(['/settings']); }
 
   async completeCourseLesson(item: CourseLesson) {
     try {
@@ -670,5 +857,8 @@ export class StudyPlanComponent implements OnInit, OnDestroy {
     };
   }
 
+  private errorText(error: unknown) {
+    return error instanceof Error ? error.message : 'Não foi possível carregar este conteúdo.';
+  }
 
 }

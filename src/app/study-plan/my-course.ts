@@ -1,15 +1,15 @@
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { CourseProgressService, type CourseLesson, type Goal, type TimeLog, type SpeakingSession } from './course-progress.service';
+import { CourseProgressService, COURSE_GOAL_LESSON_COUNT, summarizeCourseProgress, type CourseLesson, type Goal, type TimeLog, type SpeakingSession } from './course-progress.service';
 import { StudyPlanService } from './study-plan.service';
 import { features } from '../core/features';
 
 @Component({selector:'app-my-course',standalone:true,imports:[FormsModule],template:`
 <section class="course-wrap">
   @if(error){<p class="course-error" role="alert">{{error}}</p>}
-  @if(loading){<p>Carregando seu curso...</p>} @else {
-    <header class="course-heading"><label>Data de embarque <input type="date" [(ngModel)]="departureDate" (change)="saveGoal()"></label><span>{{daysToDeparture}} dias até o embarque</span></header>
+  @if(loading){<p>Carregando seu curso...</p>} @else if(!goal){<p class="course-empty">Os dados da meta do curso não estão disponíveis. Verifique a configuração do acompanhamento.</p>} @else {
+    <header class="course-heading"><span>{{goal.departure_date_confirmed ? 'Viagem: ' + goalDateLabel + ' · ' + daysToDeparture + ' dias até o embarque' : 'Data da viagem não confirmada.'}}</span><button type="button" class="settings-link" (click)="openSettings()">Alterar data e metas</button></header>
 
     <section class="time-card" [hidden]="!showTimeTracking" aria-labelledby="time-title">
       <header class="time-card-heading"><div><p class="eyebrow">ROTINA DE ESTUDO</p><h2 id="time-title">Tempo de estudo</h2></div></header>
@@ -19,14 +19,19 @@ import { features } from '../core/features';
       <aside class="practice-tip"><strong>Rotina de vídeo (45 min)</strong><span>Assista 30 min a um vídeo em inglês. Depois, escreva por 10–15 min um resumo em inglês, confira vocabulário e gramática e reescreva a versão corrigida. Registre o vídeo como “Escuta” e o resumo como “Escrita”; anote o tema no campo de observações.</span></aside>
       <div class="category-list">@for(cat of categories;track cat.key){<article class="category-item"><div class="metric-label"><span>{{cat.label}} · hoje</span><strong>{{hours(categoryTodayMinutes(cat.key))}} h / {{hours(cat.recommended)}} h</strong></div><div class="full-bar"><i [attr.data-state]="categoryPercent(cat.key)>=100?'complete':categoryPercent(cat.key)<50?'low':'normal'" [style.width.%]="categoryPercent(cat.key)"></i></div><small>{{categoryPercent(cat.key)}}% do recomendado no dia</small></article>}</div>
     </section>
-    <div class="goal-content" [hidden]="showTimeTracking"><section class="goal-card"><p class="eyebrow">SUA META ATÉ {{ goalDateLabel }}</p><h2>Concluir os níveis 2 a 6 e começar o nível 7 (B1)</h2><p>Faltam <strong>{{remainingLessons}}</strong> lições em <strong>{{daysUntilTarget}}</strong> dias. Para chegar lá no prazo, mantenha uma média de <strong>{{requiredLessonsPerWeek}} lições por semana</strong> — cerca de 2 por dia, em 4 a 5 dias da semana.</p><small>Plano semanal sugerido: 8–9 lições EF, 3 conversas, 2 sessões de vídeo com resumo escrito e revisões de flashcards. A meta é ambiciosa, mas possível com constância; revise o ritmo semanalmente.</small></section>
-    <div class="course-summary"><article><strong>{{daysToDeparture}}</strong><span>dias até o embarque</span></article><article><strong>{{doneItemsBeforeSeven}} / 125</strong><span>itens concluídos nos níveis 2 a 6, incluindo testes</span></article><article><strong>{{courseProgressPercent}}%</strong><span>progresso da meta até o nível 7</span></article></div>
+    <div class="goal-content" [hidden]="showTimeTracking">
+    @if(!goal.departure_date_confirmed){<p class="course-empty">A data de viagem ainda não foi confirmada. Informe-a em Configurações para habilitar a contagem, o ritmo e as previsões.</p>} @else if(!courseProgress.hasLessonData){<p class="course-empty">As lições do curso ainda não estão cadastradas. O progresso será exibido assim que os dados forem carregados.</p>} @else {
+    <section class="goal-card"><p class="eyebrow">SUA META ATÉ {{ goalDateLabel }}</p><h2>Concluir os níveis 2 a 6 e começar o nível 7 (B1)</h2>
+      @if(courseProgress.isComplete){<p>Meta de lições concluída: <strong>{{courseGoalCount}} de {{courseGoalCount}}</strong> lições registradas. O próximo marco é o nível 7 (B1).</p>} @else {<p>Faltam <strong>{{remainingLessons}}</strong> lições em <strong>{{daysToDeparture}}</strong> dias. Para chegar lá no prazo, mantenha uma média de <strong>{{requiredLessonsPerWeek === null ? 'prazo encerrado' : requiredLessonsPerWeek + ' lições por semana'}}</strong>@if(requiredLessonsPerWeek !== null && remainingLessons > 0){ — cerca de 2 por dia, em 4 a 5 dias da semana.}</p>}
+      <small>Meta configurada: {{goal.weekly_lesson_goal}} lições EF e {{goal.weekly_conversation_goal}} conversas por semana. O Plano compara essa meta com as tarefas da rotina semanal.</small></section>
+    <div class="course-summary"><article><strong>{{daysToDeparture}}</strong><span>dias até o embarque</span></article><article><strong>{{doneItemsBeforeSeven}} / {{courseGoalCount}}</strong><span>lições concluídas nos níveis 2 a 6</span></article><article><strong>{{courseProgressPercent}}%</strong><span>progresso da meta até o nível 7</span></article></div>
     <div class="next-lesson-action">@if(nextLesson){<span>Próxima: nível {{nextLesson.level}}, {{unitName(nextLesson.unit)}}, lição {{nextLesson.lesson}}</span><button type="button" (click)="completeNextLesson()">Concluir próxima lição</button>}</div>
     @for(level of levels; track level){<section class="level-card"><button type="button" class="level-toggle" [attr.aria-expanded]="expandedLevel===level" (click)="toggleLevel(level)"><span><strong>Nível {{level}}</strong><small>{{levelDone(level)}} de 25 itens concluídos</small></span><span>{{expandedLevel===level?'−':'+'}}</span></button>@if(expandedLevel===level){
       <div class="progress-track"><span [style.width.%]="levelDone(level)/25*100"></span></div>
       @for(unit of units;track unit){<section class="unit-section"><h3>{{unitName(unit)}}</h3>@for(item of items(level,unit);track item.id){<div class="lesson-row" [class.next-lesson]="nextLesson?.id===item.id"><label class="lesson-check"><input type="checkbox" [checked]="!!item.completed_at" (change)="toggle(item)"><span>Lição {{item.lesson}} @if(nextLesson?.id===item.id){<em>Próxima lição</em>}</span></label>@if(item.completed_at && features.ai){<button type="button" class="ai-cards-button" (click)="createCards(item)">Criar cartões desta lição</button>}</div>}</section>}
       <section class="unit-section"><h3>Teste de progresso</h3>@for(item of tests(level);track item.id){<label class="lesson-check"><input type="checkbox" [checked]="!!item.completed_at" (change)="toggle(item)"><span>Teste do nível {{level}}</span></label>}</section>
     }</section>}
+    }
     </div>
   }
 </section>
@@ -41,6 +46,7 @@ export class MyCourseComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly levels = [2, 3, 4, 5, 6, 7];
+  readonly courseGoalCount = COURSE_GOAL_LESSON_COUNT;
   readonly units = [1, 2, 3, 4, 5, 6];
   readonly categories = [
     { key: 'lesson', label: 'Lição', recommended: 65 },
@@ -61,9 +67,8 @@ export class MyCourseComponent implements OnInit {
   expandedLevel: number | null = 2;
   schedulingDebt = false;
   scheduleMessage = '';
-  dailyGoal = Number(localStorage.getItem('ef-daily-goal')) || 90;
-  weeklyGoal = Number(localStorage.getItem('ef-weekly-goal')) || 600;
-  weeklySessionsGoal = Number(localStorage.getItem('ef-weekly-sessions')) || 3;
+  dailyGoal = 90;
+  weeklySessionsGoal = 3;
 
   async ngOnInit() { await this.reload(); }
 
@@ -75,7 +80,9 @@ export class MyCourseComponent implements OnInit {
       this.logs = data.logs;
       this.sessions = data.sessions;
       if (!this.goal) throw new Error('Rode supabase/course-progress.sql para preparar o acompanhamento.');
-      this.expandedLevel = this.currentLevel;
+      this.dailyGoal = this.goal.daily_minutes_goal;
+      this.weeklySessionsGoal = this.goal.weekly_conversation_goal;
+      this.expandedLevel = this.currentLevel ?? 2;
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Não foi possível carregar seus dados.';
     } finally {
@@ -129,40 +136,61 @@ export class MyCourseComponent implements OnInit {
     } finally { this.schedulingDebt = false; }
   }
 
-  async saveGoal() {
-    if (!this.goal) return;
-    try { await this.service.saveGoal(this.goal); }
-    catch (error) { this.error = error instanceof Error ? error.message : 'Não foi possível salvar a data.'; }
-  }
+  openSettings() { void this.router.navigate(['/settings']); }
 
   items(level: number, unit: number) { return this.lessons.filter(item => item.level === level && item.unit === unit && item.kind === 'lesson'); }
   tests(level: number) { return this.lessons.filter(item => item.level === level && item.kind === 'progress_test'); }
   levelDone(level: number) { return this.lessons.filter(item => item.level === level && item.completed_at).length; }
-  get currentLevel() { for (const level of this.levels.slice(0, 5)) if (this.levelDone(level) < 25) return level; return 7; }
-  get nextLesson() { return this.lessons.find(item => item.level >= 2 && item.level <= 7 && item.kind === 'lesson' && !item.completed_at) ?? null; }
-  get doneBeforeSeven() { return this.lessons.filter(item => item.level >= 2 && item.level <= 6 && item.kind === 'lesson' && item.completed_at).length; }
-  get doneItemsBeforeSeven() { return this.levels.slice(0, 5).reduce((total, level) => total + this.levelDone(level), 0); }
-  get courseProgressPercent() { return Math.round(this.doneItemsBeforeSeven / 125 * 100); }
+  get currentLevel() { return summarizeCourseProgress(this.lessons).currentLevel; }
+  get courseProgress() { return summarizeCourseProgress(this.lessons); }
+  get nextLesson() { return this.courseProgress.nextLesson; }
+  get doneBeforeSeven() { return summarizeCourseProgress(this.lessons).completedLessons; }
+  get doneItemsBeforeSeven() { return summarizeCourseProgress(this.lessons).completedLessons; }
+  get courseProgressPercent() { return Math.min(100, Math.round(this.doneItemsBeforeSeven / this.courseGoalCount * 100)); }
   get debtCount() {
-    const target = this.goal?.target_date ?? '2027-03-15';
-    const start = new Date('2026-12-02T12:00:00').getTime(), end = new Date(target + 'T12:00:00').getTime();
+    if (!this.goalDate) return 0;
+    const trackingStart = this.courseTrackingStartDate;
+    const start = new Date(trackingStart + 'T12:00:00').getTime(), end = new Date(this.goalDate + 'T12:00:00').getTime();
+    if (end <= start) return 0;
     const now = new Date(this.service.today() + 'T12:00:00').getTime();
-    return Math.max(0, Math.ceil(120 * Math.max(0, Math.min(1, (now - start) / (end - start)))) - this.doneBeforeSeven);
+    const alreadyDoneAtStart = this.lessons.filter(item =>
+      item.kind === 'lesson' &&
+      item.level >= 2 &&
+      item.level <= 6 &&
+      item.completed_at &&
+      this.completedDate(item.completed_at) <= trackingStart,
+    ).length;
+    const elapsedFraction = Math.max(0, Math.min(1, (now - start) / (end - start)));
+    const expectedByNow = alreadyDoneAtStart + Math.ceil(
+      (this.courseGoalCount - alreadyDoneAtStart) * elapsedFraction,
+    );
+    return Math.max(0, expectedByNow - this.doneBeforeSeven);
   }
   get debtSuggestions() { return this.lessons.filter(item => item.level >= 2 && item.level <= 6 && item.kind === 'lesson' && !item.completed_at).slice(0, Math.min(3, this.debtCount)); }
-  get goalDate() { return this.goal?.departure_date ?? '2027-04-01'; }
-  get remainingLessons() { return Math.max(0, 120 - this.doneBeforeSeven); }
-  get daysUntilTarget() { return Math.max(1, Math.ceil((new Date(this.goalDate + 'T12:00:00').getTime() - new Date(this.service.today() + 'T12:00:00').getTime()) / 86400000)); }
-  get requiredLessonsPerWeek() { return Math.ceil(this.remainingLessons * 7 / this.daysUntilTarget); }
-  get departureDate() { return this.goalDate; }
-  set departureDate(value: string) { if (this.goal && value) { this.goal.departure_date = value; this.goal.target_date = value; } }
-  get goalDateLabel() { return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.goalDate}T12:00:00Z`)); }
-  get daysToDeparture() { return Math.max(0, Math.ceil((new Date(this.goalDate + 'T12:00:00').getTime() - new Date(this.service.today() + 'T12:00:00').getTime()) / 86400000)); }
+  get goalDate() { return this.goal?.departure_date_confirmed ? this.goal.departure_date : ''; }
+  get courseTrackingStartDate() {
+    const dates = this.lessons.flatMap(item =>
+      item.kind === 'lesson' && item.level >= 2 && item.level <= 6 && item.completed_at
+        ? [this.completedDate(item.completed_at)]
+        : [],
+    )
+      .filter(date => date <= this.service.today())
+      .sort();
+    return dates[0] ?? this.service.today();
+  }
+  private completedDate(value: string) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+  }
+  get remainingLessons() { return Math.max(0, this.courseGoalCount - this.doneBeforeSeven); }
+  get requiredLessonsPerWeek() { return this.daysToDeparture ? Math.ceil(this.remainingLessons * 7 / this.daysToDeparture) : this.remainingLessons ? null : 0; }
+  get goalDateLabel() { return this.goalDate ? new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${this.goalDate}T12:00:00Z`)) : 'data não configurada'; }
+  get daysToDeparture() { return this.goalDate ? Math.max(0, Math.ceil((new Date(this.goalDate + 'T12:00:00').getTime() - new Date(this.service.today() + 'T12:00:00').getTime()) / 86400000)) : 0; }
   get todayMinutes() { return this.logs.filter(item => item.log_date === this.service.today() && item.category !== 'class').reduce((total, item) => total + item.minutes, 0) + this.sessions.filter(item => item.session_date === this.service.today()).reduce((total, item) => total + item.minutes, 0); }
   get weeklyMinutes() { const start = this.service.weekStart(); return this.logs.filter(item => item.log_date >= start && item.category !== 'class').reduce((total, item) => total + item.minutes, 0) + this.sessions.filter(item => item.session_date >= start).reduce((total, item) => total + item.minutes, 0); }
+  get weeklyGoal() { return this.goal?.weekly_minutes_goal ?? 420; }
   get totalMinutes() { return this.logs.filter(item => item.category !== 'class').reduce((total, item) => total + item.minutes, 0) + this.sessions.reduce((total, item) => total + item.minutes, 0); }
   get sessionsThisWeek() { return this.sessions.filter(item => item.session_date >= this.service.weekStart()).length; }
-  hours(minutes: number) { return (minutes / 60).toFixed(1); }
+  hours(minutes: number) { return (minutes / 60).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
   get todayPercent() { return Math.min(100, Math.round(this.todayMinutes / this.dailyGoal * 100)); }
   get weeklyPercent() { return Math.min(100, Math.round(this.weeklyMinutes / this.weeklyGoal * 100)); }
   categoryTodayMinutes(key: string) { return this.logs.filter(item => item.category === key && item.log_date === this.service.today()).reduce((total, item) => total + item.minutes, 0) + (key === 'speaking' ? this.sessions.filter(item => item.session_date === this.service.today()).reduce((total, item) => total + item.minutes, 0) : 0); }

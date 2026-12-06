@@ -1,5 +1,4 @@
-
-    <div class="workspace-shell">
+﻿    <div class="workspace-shell">
       <app-workspace-topbar
         [email]="auth.currentUser()?.email ?? ''"
         [mobileMenuOpen]="mobileMenuOpen"
@@ -8,7 +7,7 @@
       />
 
       <aside class="sidebar" [class.open]="mobileMenuOpen">
-        <nav id="primary-navigation" class="navigation" aria-label="Menu principal">
+        <nav id="primary-navigation" class="navigation" aria-label="Main menu">
           <span class="nav-label">MENU</span>
           <a
             class="nav-link"
@@ -17,37 +16,28 @@
             [routerLinkActiveOptions]="{ exact: true }"
             (click)="closeMobileMenu()"
           >
-            <span aria-hidden="true">⌂</span> Início
-          </a>
-          <a class="nav-link" routerLink="/quiz" routerLinkActive="active" (click)="closeMobileMenu()">
-            <span aria-hidden="true">✓</span> Prova
-          </a>
-          <a class="nav-link" routerLink="/review" routerLinkActive="active" (click)="closeMobileMenu()">
-            <span aria-hidden="true">◷</span> Estudar
-          </a>
-          <a class="nav-link" routerLink="/plano" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }" (click)="closeMobileMenu()">
-            <span aria-hidden="true">▦</span> Plano
-          </a>
-          <a class="nav-link" routerLink="/study-notes" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()">
-            <span aria-hidden="true">✎</span> Notas
-          </a>
-          @if (features.ai) {<a class="nav-link" routerLink="/generate-cards" routerLinkActive="active" (click)="closeMobileMenu()">
-            <span aria-hidden="true">✦</span> Criar com IA
-          </a>}
-          <a
-            class="nav-link"
-            routerLink="/cards"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: true }"
-            (click)="closeMobileMenu()"
-          >
-            <span aria-hidden="true">▤</span> Minha coleção
-          </a>
-          <a class="nav-link" routerLink="/cards/new" routerLinkActive="active" (click)="closeMobileMenu()">
-            <span aria-hidden="true">＋</span> Adicionar frase
+            <span aria-hidden="true">⌂</span> Home
           </a>
           <a class="nav-link" routerLink="/speaking" routerLinkActive="active" (click)="closeMobileMenu()">
             <span aria-hidden="true">◉</span> Speaking
+          </a>
+          <a class="nav-link" routerLink="/review" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true">◷</span> Flashcards
+          </a>
+          <a class="nav-link" routerLink="/quiz" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true">✓</span> Exam
+          </a>
+          <a class="nav-link" routerLink="/plano" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: false }" (click)="closeMobileMenu()">
+            <span aria-hidden="true">▦</span> Plan
+          </a>
+          <a class="nav-link" routerLink="/progress" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true">↗</span> Progress
+          </a>
+          <a class="nav-link" routerLink="/cards" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true">▤</span> Collection
+          </a>
+          <a class="nav-link settings-link" routerLink="/settings" routerLinkActive="active" (click)="closeMobileMenu()">
+            <span aria-hidden="true">⚙</span> Settings
           </a>
         </nav>
       </aside>

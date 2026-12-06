@@ -152,9 +152,7 @@ export class QuickCardFormComponent implements OnInit {
         return;
       }
       this.portugueseText = result.text;
-      this.translationMessage = result.usage.nearLimit
-        ? `Tradução pronta para revisar. O uso mensal está perto do limite (${result.usage.charactersUsed.toLocaleString('pt-BR')} de ${result.usage.monthlyLimit.toLocaleString('pt-BR')} caracteres).`
-        : `Tradução pronta para revisar. Uso mensal: ${result.usage.charactersUsed.toLocaleString('pt-BR')} de ${result.usage.monthlyLimit.toLocaleString('pt-BR')} caracteres.`;
+      this.translationMessage = 'Tradução pronta para revisar.';
     } catch (error) {
       this.translationError = true;
       this.translationMessage =

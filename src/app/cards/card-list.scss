@@ -29,11 +29,42 @@
     .header {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 1rem;
     }
 
     .header h1 {
       margin: 0;
+    }
+
+    .add-card-link {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 0.85rem;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      border-radius: 9px;
+      background: #0e7490;
+      color: #ecfeff;
+      font-size: 0.78rem;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .add-card-link:hover {
+      background: #0891b2;
+    }
+
+    @media (max-width: 480px) {
+      .header {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .add-card-link {
+        width: 100%;
+      }
     }
 
     .eyebrow {

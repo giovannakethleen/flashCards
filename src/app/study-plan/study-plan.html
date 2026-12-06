@@ -16,17 +16,42 @@
       }
 
       <section class="course-strip" aria-label="Progresso do curso">
-        <div><span>Nível atual</span><strong>Nível {{ currentCourseLevel }}</strong></div>
-        <div class="course-strip-progress"><span>Progresso · {{ completedCourseLessons }} / 120 lições</span><div class="progress-track"><i [style.width.%]="courseProgressPercent"></i></div></div>
-        <div class="next-course-lesson"><span>Próxima lição</span><strong>{{ nextCourseLesson ? courseLessonName(nextCourseLesson) : 'Meta concluída' }}</strong></div>
-        @if (nextCourseLesson) { <button type="button" class="secondary-button" (click)="completeCourseLesson(nextCourseLesson)">Concluir</button> }
-        <button type="button" class="secondary-button" (click)="courseExpanded = !courseExpanded">{{ courseExpanded ? 'Ocultar curso' : 'Ver curso' }}</button>
+        @if (courseLoading) {
+          <div role="status">Carregando o progresso do curso...</div>
+        } @else if (courseProgressError) {
+          <div><span>Progresso do curso</span><strong>Indisponível</strong></div>
+        } @else if (!courseProgressSummary.hasLessonData) {
+          <div><span>Progresso do curso</span><strong>Lições ainda não cadastradas</strong></div>
+        } @else {
+          <div><span>Nível atual</span><strong>{{ currentCourseLevel === null ? 'Sem dados' : 'Nível ' + currentCourseLevel }}</strong></div>
+          <div class="course-strip-progress"><span>Progresso · {{ completedCourseLessons }} / 120 lições</span><div class="progress-track"><i [style.width.%]="courseProgressPercent"></i></div></div>
+          <div class="next-course-lesson"><span>{{ courseProgressSummary.isComplete ? 'Meta de lições' : 'Próxima lição' }}</span><strong>{{ nextCourseLesson ? courseLessonName(nextCourseLesson) : courseProgressSummary.isComplete ? 'Meta concluída · próximo marco: nível 7 (B1)' : 'Meta não disponível' }}</strong></div>
+          @if (nextCourseLesson) { <button type="button" class="secondary-button" (click)="completeCourseLesson(nextCourseLesson)">Concluir</button> }
+          <button type="button" class="secondary-button" (click)="courseExpanded = !courseExpanded">{{ courseExpanded ? 'Ocultar curso' : 'Ver curso' }}</button>
+        }
       </section>
+      @if (courseProgressError) {
+        <div class="notice error" role="alert">
+          <span>{{ courseProgressError }}</span>
+          <button type="button" (click)="loadCourseLessons()">Tentar novamente</button>
+        </div>
+      }
+      @if (courseGoal && !courseGoal.departure_date_confirmed) {
+        <div class="notice">
+          <span>Confirme a data da viagem para habilitar contagem regressiva, ritmo e previsões.</span>
+          <button type="button" (click)="openSettings()">Configurar data e metas</button>
+        </div>
+      }
       @if (courseExpanded) { <app-my-course (lessonChanged)="onCourseLessonChanged()" /> }
 
       <section class="weekly-template" id="weekly-plan" aria-label="Planejamento semanal">
         <header class="weekly-template-heading">
-          <div><h2>Planejar esta semana · {{ weeklyTemplateHours }} h</h2><p>Adicione a rotina semanal de uma vez. O que já estiver no calendário será mantido.</p></div>
+          <div>
+            <h2>Rotina semanal · {{ weeklyTemplateHours }} h planejadas</h2>
+            <p>Pré-visualize a substituição de todas as tarefas futuras desta rotina até a viagem. Tarefas manuais e concluídas ficam preservadas.</p>
+            <p>Metas: {{ weeklyGoalLabel }} h/semana · {{ courseGoal?.weekly_lesson_goal ?? '—' }} lições EF · {{ courseGoal?.weekly_conversation_goal ?? '—' }} conversas.</p>
+            <button type="button" class="text-button" (click)="openSettings()">Alterar data da viagem e metas em Configurações</button>
+          </div>
           <button type="button" class="secondary-button" [attr.aria-expanded]="weeklyTemplateOpen" (click)="weeklyTemplateOpen = !weeklyTemplateOpen">{{ weeklyTemplateOpen ? 'Recolher' : 'Ver rotina' }}</button>
         </header>
         @if (weeklyTemplateOpen) {
@@ -42,7 +67,30 @@
               </div>
             }
             <button type="button" class="secondary-button" (click)="weeklyTemplate.push({activity_type:'watch_video',duration_minutes:30,days:[1,3,5]})">Adicionar item semanal</button>
-            <button type="button" class="primary-button" (click)="saveWeeklyTemplate()" [disabled]="templateSaving">{{ templateSaving ? 'Adicionando atividades...' : 'Adicionar atividades desta semana' }}</button>
+            @if (routineWarnings.length) {
+              <div class="notice warning" role="status">
+                <strong>Esta rotina não comporta o ritmo definido:</strong>
+                <ul>@for (warning of routineWarnings; track warning) { <li>{{ warning }}</li> }</ul>
+                <span>Atualize as metas ou a distribuição em Configurações e na rotina semanal.</span>
+              </div>
+            }
+            <button type="button" class="primary-button" (click)="previewWeeklyTemplate()" [disabled]="templateSaving || courseLoading">{{ templateSaving ? 'Preparando prévia...' : 'Pré-visualizar substituição' }}</button>
+            @if (replacementPreview; as preview) {
+              <div class="notice replacement-preview" role="dialog" aria-labelledby="replacement-title" aria-modal="false">
+                <h3 id="replacement-title">Confirme a substituição da rotina</h3>
+                <p>Período: {{ formatDateLabel(preview.startDate) }} até {{ formatDateLabel(preview.endDate) }}.</p>
+                <ul>
+                  <li>{{ preview.pendingCount }} atividade(s) futura(s) não concluída(s) da rotina serão substituída(s).</li>
+                  <li>{{ preview.completedCount }} atividade(s) concluída(s) da rotina serão preservada(s).</li>
+                  <li>{{ preview.newCount }} nova(s) atividade(s) serão criada(s) até a viagem.</li>
+                  <li>Tarefas manuais e histórico anterior ao período não serão alterados.</li>
+                </ul>
+                <div class="preview-actions">
+                  <button type="button" class="primary-button" (click)="confirmReplaceWeeklyTemplate()" [disabled]="templateSaving">{{ templateSaving ? 'Salvando...' : 'Confirmar substituição' }}</button>
+                  <button type="button" class="secondary-button" (click)="cancelReplacementPreview()" [disabled]="templateSaving">Cancelar</button>
+                </div>
+              </div>
+            }
             @if (templateMessage) { <p role="status">{{ templateMessage }}</p> }
           </div>
         }
@@ -93,12 +141,24 @@
           </div>
         </div>
 
+        <div class="calendar-source-status" aria-live="polite">
+          @if (calendarSourceStates.activities === 'loading') { <p>Carregando atividades do plano...</p> }
+          @else if (calendarSourceStates.activities === 'error') { <p class="error">Atividades do plano indisponíveis: {{ calendarSourceErrors.activities }} <button type="button" class="text-button" (click)="loadCalendar()">Tentar novamente</button></p> }
+          @else if (calendarSourceStates.activities === 'empty') { <p>Nenhuma atividade planejada neste período.</p> }
+          @if (calendarSourceStates.reviews === 'loading') { <p>Carregando revisões previstas...</p> }
+          @else if (calendarSourceStates.reviews === 'error') { <p class="error">Revisões previstas indisponíveis: {{ calendarSourceErrors.reviews }} <button type="button" class="text-button" (click)="loadCalendar()">Tentar novamente</button></p> }
+          @else if (calendarSourceStates.reviews === 'empty') { <p>Nenhuma revisão prevista neste período.</p> }
+          @if (calendarSourceStates.cards === 'loading') { <p>Carregando histórico de cartões...</p> }
+          @else if (calendarSourceStates.cards === 'error') { <p class="error">Histórico de cartões indisponível: {{ calendarSourceErrors.cards }} <button type="button" class="text-button" (click)="loadCalendar()">Tentar novamente</button></p> }
+          @else if (calendarSourceStates.cards === 'empty') { <p>Sem atividade de cartões registrada neste período.</p> }
+        </div>
+
         @if (loading) {
           <div class="loading" role="status">Carregando seu calendário...</div>
         } @else if (view === 'month') {
           <div class="month-grid">
             <div class="weekday-row" aria-hidden="true">
-              @for (weekday of weekdayNames; track weekday) {
+              @for (weekday of calendarWeekdayNames; track weekday) {
                 <span>{{ weekday }}</span>
               }
             </div>
@@ -324,6 +384,9 @@
                   </p>
                   @if (activity.lesson_reference) {
                     <small>Lição: {{ activity.lesson_reference }}</small>
+                  }
+                  @if (activity.completion_note) {
+                    <small>Observação: {{ activity.completion_note }}</small>
                   }
                 </div>
                 <div class="activity-actions">

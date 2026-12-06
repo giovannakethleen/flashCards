@@ -3,6 +3,7 @@
       <section class="panel">
         <div class="header">
           <h1>Coleção</h1>
+          <a class="add-card-link" routerLink="/cards/new">＋ Adicionar frase</a>
         </div>
 
         <div class="toolbar">
@@ -117,7 +118,7 @@
                       </p>
                     } @else if (!translation.enabled) {
                       <p class="translation-message">
-                        Tradução automática indisponível no momento. Você pode preencher o campo
+                        {{ translation.unavailableMessage }} Você também pode preencher o campo
                         manualmente.
                       </p>
                     }

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { CardService, type FlashcardRecord } from './card.service';
 import { SpeechService, type EnglishLocale } from '../core/speech.service';
@@ -11,7 +12,7 @@ import { PronunciationPracticeComponent } from './pronunciation-practice';
 @Component({
   selector: 'app-card-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, PronunciationPracticeComponent],
+  imports: [CommonModule, FormsModule, RouterLink, PronunciationPracticeComponent],
   templateUrl: './card-list.html',
   styleUrl: './card-list.scss',
 })
@@ -302,9 +303,7 @@ export class CardListComponent implements OnInit {
         return;
       }
       this.draftPortuguese = result.text;
-      this.translationMessage = result.usage.nearLimit
-        ? `Tradução pronta para revisar. O uso mensal está perto do limite (${result.usage.charactersUsed.toLocaleString('pt-BR')} de ${result.usage.monthlyLimit.toLocaleString('pt-BR')} caracteres).`
-        : `Tradução pronta para revisar. Uso mensal: ${result.usage.charactersUsed.toLocaleString('pt-BR')} de ${result.usage.monthlyLimit.toLocaleString('pt-BR')} caracteres.`;
+      this.translationMessage = 'Tradução pronta para revisar.';
     } catch (error) {
       this.translationError = true;
       this.translationMessage =

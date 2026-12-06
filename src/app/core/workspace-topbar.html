@@ -1,5 +1,5 @@
-<header class="topbar">
-  <a class="brand" routerLink="/dashboard" aria-label="FlashCards - início">
+﻿<header class="topbar">
+  <a class="brand" routerLink="/dashboard" aria-label="FlashCards - inÃ­cio">
     <img src="icons/icon-512x512.png" alt="" />
     <span>FlashCards</span>
   </a>
@@ -13,11 +13,7 @@
   >
     {{ mobileMenuOpen() ? 'Fechar' : 'Menu' }}
   </button>
-  <div class="topbar-center">
-    <span class="online-dot"></span>
-    <span>SEU ESPAÇO DE INGLÊS</span>
-  </div>
-  <div class="profile">
+<div class="profile">
     <span class="avatar" aria-hidden="true">{{ userInitial }}</span>
     <span class="profile-email">{{ email() }}</span>
     <button type="button" class="logout-button" (click)="signOut.emit()">Sair</button>
