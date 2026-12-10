@@ -37,10 +37,10 @@ export class SpeakingHistoryComponent implements OnInit {
     const current = completed[0].evaluation!;
     const previous = completed[1].evaluation!;
     const metrics = [
-      ['fluency', 'Fluência'],
+      ['fluency', 'Fluência textual (estimativa)'],
       ['grammar', 'Gramática'],
       ['vocabulary', 'Vocabulário'],
-      ['comprehension', 'Compreensão'],
+      ['comprehension', 'Adequação das respostas'],
     ] as const;
     return {
       from: previous.cefrLevel ?? '—',

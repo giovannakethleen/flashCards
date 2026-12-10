@@ -5,11 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SpeechService } from '../core/speech.service';
 import { SpeakingHistoryService } from '../core/speaking-history.service';
 import { TutorService, type TutorMessage, type TutorReply } from '../core/tutor.service';
+import { isPronunciationAssessmentEnabled } from '../core/supabase';
+import { PronunciationPracticeComponent } from '../cards/pronunciation-practice';
 
 @Component({
   selector: 'app-teste',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PronunciationPracticeComponent],
   templateUrl: './teste.html',
   styleUrl: './teste.scss',
 })
@@ -24,6 +26,12 @@ export class TesteComponent implements OnInit {
   sessionFinished = false;
   errorMessage = '';
   historyWarning = '';
+  sessionFocus = 'Conversa livre';
+  readonly practiceFocuses = [
+    'Conversa livre', 'Rotina e hábitos', 'Trabalho e estudos', 'Viagens',
+    'Contar uma história no passado', 'Expressões do dia a dia',
+  ];
+  readonly pronunciationAssessmentEnabled = isPronunciationAssessmentEnabled();
   private retryingEvaluation = false;
   private retryAttempt = false;
   private recognition: { stop: () => void } | null = null;
@@ -60,6 +68,7 @@ export class TesteComponent implements OnInit {
           ['user', 'assistant'].includes((message as TutorMessage).role) &&
           typeof (message as TutorMessage).text === 'string',
         );
+        this.draft = typeof saved.draft === 'string' ? saved.draft : '';
         this.started = this.messages.length > 0;
         this.changeDetector.markForCheck();
       }
@@ -76,6 +85,12 @@ export class TesteComponent implements OnInit {
       this.sessionId = session.id;
       this.sessionStartedAt = new Date(session.started_at).getTime();
       this.messages = session.messages.map((message) => ({ role: message.role, text: message.content }));
+      try {
+        const savedDraft = JSON.parse(localStorage.getItem(this.draftStorageKey) ?? 'null');
+        if (savedDraft?.sessionId === session.id && typeof savedDraft.draft === 'string') {
+          this.draft = savedDraft.draft;
+        }
+      } catch { /* The saved conversation can still be resumed without a draft. */ }
       this.started = true;
       this.sessionFinished = Boolean(session.evaluation);
       this.saveDraft();
@@ -110,15 +125,15 @@ export class TesteComponent implements OnInit {
         this.history.completedSessionCount(),
       ]);
       const pastContext = previousReports.length
-        ? `\nAvaliações das sessões anteriores para dar continuidade: ${JSON.stringify(previousReports)}. Reutilize naturalmente vocabulário já aprendido, retome erros recorrentes e aumente a dificuldade aos poucos. ${(completedCount + 1) % 5 === 0 ? 'Esta é uma nova etapa de avaliação comparativa; considere a evolução entre as avaliações anteriores.' : ''}`
+        ? `\nAvaliações das sessões anteriores para dar continuidade: ${JSON.stringify(previousReports)}. Comece retomando brevemente uma prioridade ou expressão de uma sessão anterior e peça à estudante que a use numa resposta nova. Depois avance para o foco da sessão. Retome erros recorrentes com delicadeza e aumente a dificuldade aos poucos. ${(completedCount + 1) % 5 === 0 ? 'Considere a evolução entre avaliações anteriores usando evidências textuais, sem tratar notas automáticas como medidas exatas.' : ''}`
         : '';
       const result = await this.tutor.respond([
         {
           role: 'user',
-          text: `Comece a experiência. Apresente-se brevemente em português, diga que faremos uma pequena avaliação do meu nível e faça a primeira pergunta em inglês, adequada a iniciante. Faça apenas uma pergunta.${pastContext}`,
+          text: `Comece uma prática de speaking com foco em: ${this.sessionFocus}. Apresente-se brevemente em português, explique esse foco e faça a primeira pergunta em inglês, adequada ao meu nível. Faça apenas uma pergunta.${pastContext}`,
         },
       ]);
-      const session = await this.history.createSession();
+      const session = await this.history.createSession(this.sessionFocus);
       this.recordTelemetry('session_start', performance.now() - startedAt, true);
       this.sessionId = session.id;
       this.sessionStartedAt = session.startedAt;
@@ -135,6 +150,19 @@ export class TesteComponent implements OnInit {
       this.retryAttempt = false;
       this.changeDetector.markForCheck();
     }
+  }
+
+  practicePrompt(text: string) {
+    const question = text.match(/[^.!?\n]*\?/)?.[0]?.trim();
+    return question && question.length <= 180 ? question.replace(/\*\*/g, '') : '';
+  }
+
+  latestAssistantIndex() {
+    for (let index = this.messages.length - 1; index >= 0; index -= 1) {
+      const message = this.messages[index];
+      if (message.role === 'assistant' && !this.tutor.parseEvaluation(message.text)) return index;
+    }
+    return -1;
   }
 
   async send() {
@@ -240,6 +268,33 @@ export class TesteComponent implements OnInit {
     localStorage.removeItem(this.draftStorageKey);
   }
 
+  async pauseAndExit() {
+    if (this.loading || !this.sessionId || this.sessionFinished) return;
+    this.recognition?.stop();
+    this.recognition = null;
+    this.listening = false;
+    this.saveDraft();
+    await this.router.navigate(['/speaking/history']);
+  }
+
+  async retryHistorySave() {
+    if (this.loading || !this.sessionId) return;
+    this.loading = true;
+    try {
+      for (let index = 0; index < this.messages.length; index += 1) {
+        const message = this.messages[index];
+        await this.history.saveMessage(this.sessionId, index + 1, message.role, message.text);
+      }
+      this.historyWarning = '';
+      this.saveDraft();
+    } catch (error) {
+      this.historyWarning = `A conversa ainda não foi sincronizada: ${this.errorText(error)}`;
+    } finally {
+      this.loading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
   private async requestReply(finish = false): Promise<TutorReply | null> {
     this.loading = true;
     this.errorMessage = '';
@@ -286,13 +341,14 @@ export class TesteComponent implements OnInit {
     }
   }
 
-  private saveDraft() {
+  saveDraft() {
     if (!this.sessionId) return;
     try {
       localStorage.setItem(this.draftStorageKey, JSON.stringify({
         sessionId: this.sessionId,
         sessionStartedAt: this.sessionStartedAt,
         messages: this.messages,
+        draft: this.draft,
       }));
     } catch { /* Session transcript remains available in Supabase. */ }
   }
@@ -320,7 +376,7 @@ export class TesteComponent implements OnInit {
   private formatEvaluation(evaluation: import('../core/speaking-history.service').SpeakingEvaluation) {
     const scores = evaluation.scores;
     const priorities = evaluation.priorities.map((item, index) => `${index + 1}. ${item}`).join('\n');
-    return `Relatório da sessão\n\n${evaluation.summary}\n\nNotas (0–10): Fluência ${scores.fluency}, Gramática ${scores.grammar}, Vocabulário ${scores.vocabulary}, Compreensão ${scores.comprehension}. Pronúncia: não avaliada sem áudio.${priorities ? `\n\nPrioridades:\n${priorities}` : ''}`;
+    return `Relatório da sessão\n\n${evaluation.summary}\n\nNotas automáticas baseadas apenas na transcrição (estimativas, não medem habilidade oral): Fluência textual ${scores.fluency}/10, Gramática ${scores.grammar}/10, Vocabulário ${scores.vocabulary}/10, Adequação das respostas ${scores.comprehension}/10. Pronúncia, ritmo e clareza da fala não são avaliados nesta conversa.${priorities ? `\n\nPrioridades para a próxima prática:\n${priorities}` : ''}`;
   }
 
   private scrollConversationToBottom() {

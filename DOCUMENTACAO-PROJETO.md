@@ -103,6 +103,7 @@ O front-end usa a Publishable key, que é pública por definição, e não deve 
 | `supabase/flashcards.sql` | Tabela `flashcards`, índices e política para cada usuário gerenciar os próprios cartões |
 | `supabase/flashcard-level.sql` | Migração que adiciona o nível opcional de inglês a instalações existentes |
 | `supabase/activity-calendar.sql` | Tabela de atividade, registro de criação/revisão e funções para o calendário |
+| `supabase/speaking-history-rls-fix.sql` | Migração idempotente para corrigir políticas RLS antigas nas mensagens do histórico de speaking |
 | `supabase/card-maintenance-functions.sql` | Substituição transacional da coleção e resumo agregado das estatísticas |
 | `supabase/study-plan.sql` | Tabela e políticas das atividades do plano de estudos |
 | `supabase/course-progress.sql` | Meta única do curso, lições, metas diária/semanal/de lições/conversação, registros de tempo e aulas de speaking |

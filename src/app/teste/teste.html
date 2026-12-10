@@ -7,7 +7,12 @@
     </div>
     <div class="heading-actions">
       <a class="history-link" routerLink="/speaking/history">Histórico</a>
-      @if (started) { <button class="reset-button" type="button" (click)="reset()">Nova sessão</button> }
+      @if (started) {
+        @if (!sessionFinished) {
+          <button class="reset-button" type="button" [disabled]="loading" (click)="pauseAndExit()">Sair e retomar depois</button>
+        }
+        <button class="reset-button" type="button" [disabled]="loading" (click)="reset()">Nova sessão</button>
+      }
     </div>
   </header>
 
@@ -17,22 +22,27 @@
     <section class="welcome-card">
       <div class="welcome-icon" aria-hidden="true">Aa</div>
       <h2>Vamos conversar?</h2>
-      <p>O professor vai conhecer seu nível aos poucos, com uma pergunta de cada vez. Você pode responder digitando ou falando pelo microfone.</p>
+      <p>Escolha um foco. O professor vai conversar no seu nível, corrigir pontos importantes e convidar você a tentar de novo. Você pode responder digitando ou falando pelo microfone.</p>
+      <label class="focus-picker">Foco desta prática
+        <select name="sessionFocus" [(ngModel)]="sessionFocus">
+          @for (focus of practiceFocuses; track focus) { <option [value]="focus">{{ focus }}</option> }
+        </select>
+      </label>
       <ul>
-        <li>Conversa adaptada ao seu inglês</li>
-        <li>Correções breves e expressões do dia a dia</li>
-        <li>Relatório de desempenho ao final da sessão</li>
+        <li>Uma meta clara e conversa adaptada ao seu inglês</li>
+        <li>Correções breves com chance de reformular a resposta</li>
+        <li>Retomada de expressões e prioridades de sessões anteriores</li>
       </ul>
       <p class="privacy-note">As mensagens e avaliações são salvas na sua conta. O áudio não é armazenado.</p>
       <button class="primary-button" type="button" [disabled]="loading" (click)="start()">
-        {{ loading ? 'Preparando sua aula…' : 'Começar avaliação' }}
+        {{ loading ? 'Preparando sua aula…' : 'Começar prática' }}
       </button>
     </section>
   } @else {
     <section class="conversation-card" aria-label="Conversa com o professor">
       <div class="conversation-topline">
         <span class="status-dot"></span>
-        <span>Avaliação gradual</span>
+        <span>Prática guiada</span>
         <span class="message-count">{{ messages.length }} mensagens</span>
       </div>
 
@@ -43,6 +53,15 @@
             <p>{{ formatMessage(message.text) }}</p>
             @if (message.role === 'assistant') {
               <button class="listen-button" type="button" (click)="speech.speak(message.text, 'en-US')" aria-label="Ouvir resposta">▶ Ouvir</button>
+              @if ($index === latestAssistantIndex()) {
+                @if (practicePrompt(message.text); as prompt) {
+                  <app-pronunciation-practice
+                    [referenceText]="prompt"
+                    [assessmentEnabled]="pronunciationAssessmentEnabled"
+                    [compact]="true"
+                  />
+                }
+              }
             }
           </article>
         }
@@ -52,7 +71,7 @@
       </div>
 
       <form class="composer" (ngSubmit)="send()">
-        <textarea name="reply" [(ngModel)]="draft" rows="2" maxlength="1500" placeholder="Type your answer in English…" [disabled]="loading || sessionFinished" (keydown.enter)="$event.preventDefault(); send()"></textarea>
+        <textarea name="reply" [(ngModel)]="draft" (ngModelChange)="saveDraft()" rows="2" maxlength="1500" placeholder="Type your answer in English…" [disabled]="loading || sessionFinished" (keydown.enter)="$event.preventDefault(); send()"></textarea>
         <div class="composer-actions">
           <div class="voice-actions">
             <button class="secondary-button" type="button" (click)="toggleMicrophone()" [class.recording]="listening" [disabled]="loading || sessionFinished">
@@ -75,9 +94,14 @@
           </div>
         </div>
       }
-      @if (historyWarning) { <p class="error-message" role="status">{{ historyWarning }}</p> }
+      @if (historyWarning) {
+        <div class="error-message" role="status">
+          <p>{{ historyWarning }}</p>
+          <button class="secondary-button" type="button" [disabled]="loading" (click)="retryHistorySave()">Tentar salvar a conversa</button>
+        </div>
+      }
       <footer class="conversation-footer">
-        <span>Mensagens salvas na sua conta. Áudio não armazenado; pronúncia não avaliada nesta versão.</span>
+        <span>Mensagens salvas na sua conta. Você pode repetir a pergunta em voz alta; a avaliação automática depende de configuração e consentimento.</span>
         <button class="finish-button" type="button" [disabled]="loading || sessionFinished || messages.length < 2" (click)="finishSession()">{{ sessionFinished ? 'Relatório salvo' : 'Encerrar e ver relatório' }}</button>
       </footer>
     </section>

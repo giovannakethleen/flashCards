@@ -64,11 +64,11 @@
                   <p class="incomplete-note">Resumo não registrado nesta sessão.</p>
                 }
                 <div class="scores" aria-label="Notas da avaliação">
-                  <div><span>Fluência</span><strong>{{ evaluation.scores.fluency }}/10</strong></div>
+                  <div><span>Fluência textual (estimativa)</span><strong>{{ evaluation.scores.fluency }}/10</strong></div>
                   <div><span>Pronúncia</span><strong>{{ evaluation.scores.pronunciation === null ? 'Não avaliada' : evaluation.scores.pronunciation + '/10' }}</strong></div>
                   <div><span>Gramática</span><strong>{{ evaluation.scores.grammar }}/10</strong></div>
                   <div><span>Vocabulário</span><strong>{{ evaluation.scores.vocabulary }}/10</strong></div>
-                  <div><span>Compreensão</span><strong>{{ evaluation.scores.comprehension }}/10</strong></div>
+                  <div><span>Adequação das respostas</span><strong>{{ evaluation.scores.comprehension }}/10</strong></div>
                 </div>
                 @if (evaluation.priorities.length) {
                   <div class="priorities">

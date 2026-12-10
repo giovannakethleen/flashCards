@@ -77,7 +77,7 @@ export class TutorService {
     const { data, error } = await client.functions.invoke('generate-flashcards', {
       body: {
         action: 'evaluate',
-        summary: `${this.boundedHistory(messages)}\n\nAvalie somente esta conversa. Use exemplos curtos e literais das respostas da estudante para justificar as notas. Não avalie pronúncia, pois não há áudio.`,
+        summary: `${this.boundedHistory(messages)}\n\nAvalie somente esta conversa escrita. Use exemplos curtos e literais das respostas da estudante para justificar as notas. Trate fluência como organização textual e compreensão como adequação da resposta à pergunta, ambas estimativas limitadas pela transcrição. Não afirme que avaliou fala, pronúncia, ritmo ou pausas. Sugira até três prioridades práticas para a próxima sessão.`,
       },
     });
     if (error) {

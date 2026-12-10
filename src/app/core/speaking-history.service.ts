@@ -42,6 +42,10 @@ function isMissingTable(error: { code?: string; message?: string }) {
   return ['PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code ?? '');
 }
 
+function isRlsViolation(error: { code?: string; message?: string }) {
+  return error.code === '42501' || error.message?.toLowerCase().includes('row-level security policy');
+}
+
 function isValidEvaluation(value: unknown): value is SpeakingEvaluation {
   if (!value || typeof value !== 'object') return false;
   const evaluation = value as Partial<SpeakingEvaluation>;
@@ -74,7 +78,7 @@ export class SpeakingHistoryService {
     return { client, userId: data.user.id };
   }
 
-  async createSession(): Promise<{ id: string; startedAt: number }> {
+  async createSession(topic = 'Speaking practice'): Promise<{ id: string; startedAt: number }> {
     const { client, userId } = await this.clientAndUser();
     const startedAt = new Date();
     const sessionDate = new Intl.DateTimeFormat('en-CA', {
@@ -85,7 +89,7 @@ export class SpeakingHistoryService {
       session_date: sessionDate,
       kind: 'ai',
       source: 'tutor',
-      topic: 'Avaliação e conversação em inglês',
+      topic: topic.slice(0, 120),
       started_at: startedAt.toISOString(),
     }).select('id').single();
     if (error) {
@@ -97,15 +101,16 @@ export class SpeakingHistoryService {
 
   async saveMessage(sessionId: string, sequenceNumber: number, role: SpeakingMessage['role'], content: string) {
     const { client, userId } = await this.clientAndUser();
-    const { error } = await client.from('speaking_session_messages').insert({
+    const { error } = await client.from('speaking_session_messages').upsert({
       session_id: sessionId,
       user_id: userId,
       sequence_number: sequenceNumber,
       role,
       content: content.slice(0, 6000),
-    });
+    }, { onConflict: 'session_id,sequence_number' });
     if (error) {
       if (isMissingTable(error)) throw new Error('A tabela de mensagens do histórico ainda não existe. Execute supabase/speaking-history.sql no SQL Editor do Supabase.');
+      if (isRlsViolation(error)) throw new Error('O Supabase bloqueou esta mensagem pela política de segurança. Execute supabase/speaking-history-rls-fix.sql no SQL Editor do Supabase e tente novamente.');
       throw new Error(error.message || 'Não foi possível salvar uma mensagem no histórico.');
     }
   }
