@@ -68,6 +68,11 @@ function normalizeCefrLevel(value: unknown): SpeakingEvaluation['cefrLevel'] {
     : null;
 }
 
+function inferCefrLevel(summary: string): SpeakingEvaluation['cefrLevel'] {
+  const match = summary.match(/(?:estimated\s+cefr(?:\s+level)?|cefr(?:\s+level)?|n[ií]vel(?:\s+cefr)?)\s*[:=]?\s*([ABC][12])\b/i);
+  return normalizeCefrLevel(match?.[1]);
+}
+
 @Injectable({ providedIn: 'root' })
 export class SpeakingHistoryService {
   private async clientAndUser() {
@@ -176,12 +181,20 @@ export class SpeakingHistoryService {
     // otherwise appears as an empty card in the history screen.
     const sessions = ((data ?? []) as Omit<SpeakingHistoryEntry, 'messages'>[])
       .filter((session) => typeof session.id === 'string' && session.id.trim().length > 0)
-      .map((session) => ({
-        ...session,
-        topic: session.topic?.trim() || null,
-        cefr_level: normalizeCefrLevel(session.cefr_level),
-        evaluation: isValidEvaluation(session.evaluation) ? session.evaluation : null,
-      }));
+      .map((session) => {
+        const evaluation = isValidEvaluation(session.evaluation)
+          ? {
+              ...session.evaluation,
+              cefrLevel: normalizeCefrLevel(session.evaluation.cefrLevel) ?? inferCefrLevel(session.evaluation.summary),
+            }
+          : null;
+        return {
+          ...session,
+          topic: session.topic?.trim() || null,
+          cefr_level: normalizeCefrLevel(session.cefr_level) ?? evaluation?.cefrLevel ?? null,
+          evaluation,
+        };
+      });
     if (!sessions.length) return [];
     const { data: messageData, error: messageError } = await client.from('speaking_session_messages')
       .select('id,session_id,sequence_number,role,content,created_at')
