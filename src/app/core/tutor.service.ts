@@ -86,8 +86,14 @@ export class TutorService {
         if (error.context.status === 429) throw new Error('O limite gratuito da IA foi atingido. Tente novamente mais tarde.');
         if (error.context.status === 503) throw new Error('O professor com IA não está configurado no Supabase.');
         if (error.context.status === 400) {
-          const legacyResult = await this.respond(messages, true);
+          let legacyResult: TutorReply;
+          try {
+            legacyResult = await this.respond(messages, true);
+          } catch {
+            throw new Error('A função generate-flashcards publicada no Supabase não está atualizada para gerar o relatório final. Publique a versão atual da função e tente novamente.');
+          }
           if (legacyResult.evaluation) return legacyResult.evaluation;
+          throw new Error('A função generate-flashcards publicada no Supabase não retornou uma avaliação válida. Publique a versão atual da função e tente novamente.');
         }
         if (error.context.status === 502) throw new Error('O serviço de IA está temporariamente indisponível. Tente novamente.');
       }
