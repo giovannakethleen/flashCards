@@ -21,6 +21,8 @@ export class SpeakingHistoryComponent implements OnInit {
   currentPage = 1;
   loading = true;
   errorMessage = '';
+  deleteError = '';
+  deletingSessionId = '';
 
   get totalPages() {
     return Math.max(1, Math.ceil(this.sessions.length / this.pageSize));
@@ -72,6 +74,28 @@ export class SpeakingHistoryComponent implements OnInit {
 
   toggleSession(sessionId: string) {
     this.expandedSessionId = this.expandedSessionId === sessionId ? '' : sessionId;
+    this.deleteError = '';
+  }
+
+  async deleteSession(session: SpeakingHistoryEntry) {
+    if (this.deletingSessionId) return;
+    const title = this.sessionTitle(session);
+    const confirmed = window.confirm(`Excluir a conversa "${title}" e toda a transcrição? Esta ação não pode ser desfeita.`);
+    if (!confirmed) return;
+
+    this.deletingSessionId = session.id;
+    this.deleteError = '';
+    try {
+      await this.history.deleteSession(session.id);
+      this.sessions = this.sessions.filter((item) => item.id !== session.id);
+      if (this.expandedSessionId === session.id) this.expandedSessionId = '';
+      this.currentPage = Math.min(this.currentPage, this.totalPages);
+    } catch (error) {
+      this.deleteError = error instanceof Error ? error.message : 'Não foi possível excluir esta conversa.';
+    } finally {
+      this.deletingSessionId = '';
+      this.changeDetector.markForCheck();
+    }
   }
 
   changePage(page: number) {

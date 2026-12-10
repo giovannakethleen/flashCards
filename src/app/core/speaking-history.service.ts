@@ -221,6 +221,18 @@ export class SpeakingHistoryService {
     return sessions.find((session) => session.id === sessionId) ?? null;
   }
 
+  async deleteSession(sessionId: string) {
+    const { client, userId } = await this.clientAndUser();
+    const { data, error } = await client.from('speaking_sessions')
+      .delete()
+      .eq('id', sessionId)
+      .eq('user_id', userId)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new Error(error.message || 'Não foi possível excluir esta conversa.');
+    if (!data) throw new Error('A conversa não foi encontrada ou você não tem acesso para excluí-la.');
+  }
+
   async recentReports(limit = 5): Promise<SpeakingEvaluation[]> {
     const { client, userId } = await this.clientAndUser();
     const { data, error } = await client.from('speaking_sessions')

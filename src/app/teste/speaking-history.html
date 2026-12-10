@@ -102,6 +102,17 @@
                   }
                 </div>
               </details>
+              @if (deleteError) { <p class="delete-error" role="alert">{{ deleteError }}</p> }
+              <div class="session-delete-actions">
+                <button
+                  class="delete-session-button"
+                  type="button"
+                  [disabled]="!!deletingSessionId"
+                  (click)="deleteSession(session)"
+                >
+                  {{ deletingSessionId === session.id ? 'Excluindo…' : 'Excluir conversa' }}
+                </button>
+              </div>
             </div>
           }
         </article>

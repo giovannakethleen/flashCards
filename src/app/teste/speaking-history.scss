@@ -68,6 +68,11 @@ h2 { margin: 1.1rem 0 .35rem; color: #e5e7eb; font-size: 1.25rem; }
 .transcript-message span { color: #7dd3fc; font-size: .68rem; font-weight: 800; }
 .transcript-message.student-message span { color: #c4b5fd; }
 .transcript-message p { margin: .3rem 0 0; color: #dce6f1; font-size: .82rem; line-height: 1.55; white-space: pre-wrap; }
+.session-delete-actions { display: flex; justify-content: flex-end; margin-top: .9rem; }
+.delete-session-button { padding: .55rem .8rem; border: 1px solid rgba(248,113,113,.35); border-radius: 9px; background: rgba(127,29,29,.2); color: #fecaca; font: inherit; font-size: .78rem; font-weight: 750; cursor: pointer; }
+.delete-session-button:hover:not(:disabled) { border-color: rgba(248,113,113,.65); background: rgba(127,29,29,.4); }
+.delete-session-button:disabled { opacity: .55; cursor: wait; }
+.delete-error { color: #fecaca; font-size: .8rem; }
 
 @media (max-width: 700px) {
   .history-heading { align-items: flex-start; flex-direction: column; }
