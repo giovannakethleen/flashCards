@@ -1,6 +1,6 @@
-import { ChangeDetectorRef, Component, ElementRef, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { SpeechService } from '../core/speech.service';
 import { SpeakingHistoryService } from '../core/speaking-history.service';
@@ -13,7 +13,7 @@ import { TutorService, type TutorMessage, type TutorReply } from '../core/tutor.
   templateUrl: './teste.html',
   styleUrl: './teste.scss',
 })
-export class TesteComponent {
+export class TesteComponent implements OnInit {
   @ViewChild('conversationPane') private conversationPane?: ElementRef<HTMLDivElement>;
 
   messages: TutorMessage[] = [];
@@ -24,16 +24,78 @@ export class TesteComponent {
   sessionFinished = false;
   errorMessage = '';
   historyWarning = '';
+  private retryingEvaluation = false;
+  private retryAttempt = false;
   private recognition: { stop: () => void } | null = null;
   private sessionId = '';
   private sessionStartedAt = 0;
+  private readonly draftStorageKey = 'speaking-session-draft-v1';
+
+  get hasActiveSession() {
+    return Boolean(this.sessionId);
+  }
 
   constructor(
     private readonly tutor: TutorService,
     private readonly history: SpeakingHistoryService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
     readonly speech: SpeechService,
     private readonly changeDetector: ChangeDetectorRef,
   ) {}
+
+  async ngOnInit() {
+    const sessionId = this.route.snapshot.queryParamMap.get('session');
+    if (sessionId) {
+      await this.loadHistorySession(sessionId, this.route.snapshot.queryParamMap.get('action') === 'evaluate');
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.draftStorageKey) ?? 'null');
+      if (saved?.sessionId && Array.isArray(saved.messages) && saved.messages.length) {
+        this.sessionId = saved.sessionId;
+        this.sessionStartedAt = Number(saved.sessionStartedAt) || Date.now();
+        this.messages = saved.messages.filter((message: unknown) =>
+          !!message && typeof message === 'object' &&
+          ['user', 'assistant'].includes((message as TutorMessage).role) &&
+          typeof (message as TutorMessage).text === 'string',
+        );
+        this.started = this.messages.length > 0;
+        this.changeDetector.markForCheck();
+      }
+    } catch {
+      localStorage.removeItem(this.draftStorageKey);
+    }
+  }
+
+  private async loadHistorySession(sessionId: string, evaluateAfterLoad: boolean) {
+    this.loading = true;
+    try {
+      const session = await this.history.getSession(sessionId);
+      if (!session) throw new Error('Essa conversa não foi encontrada ou não tem mensagens salvas.');
+      this.sessionId = session.id;
+      this.sessionStartedAt = new Date(session.started_at).getTime();
+      this.messages = session.messages.map((message) => ({ role: message.role, text: message.content }));
+      this.started = true;
+      this.sessionFinished = Boolean(session.evaluation);
+      this.saveDraft();
+      await this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { session: null, action: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      this.loading = false;
+      if (evaluateAfterLoad && !this.sessionFinished) await this.finishSession();
+      this.scrollConversationToBottom();
+    } catch (error) {
+      this.started = false;
+      this.errorMessage = this.errorText(error);
+    } finally {
+      this.loading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
 
   async start() {
     this.started = true;
@@ -41,14 +103,12 @@ export class TesteComponent {
     this.loading = true;
     this.errorMessage = '';
     this.historyWarning = '';
+    const startedAt = performance.now();
     try {
       const [previousReports, completedCount] = await Promise.all([
         this.history.recentReports(5),
         this.history.completedSessionCount(),
       ]);
-      const session = await this.history.createSession();
-      this.sessionId = session.id;
-      this.sessionStartedAt = session.startedAt;
       const pastContext = previousReports.length
         ? `\nAvaliações das sessões anteriores para dar continuidade: ${JSON.stringify(previousReports)}. Reutilize naturalmente vocabulário já aprendido, retome erros recorrentes e aumente a dificuldade aos poucos. ${(completedCount + 1) % 5 === 0 ? 'Esta é uma nova etapa de avaliação comparativa; considere a evolução entre as avaliações anteriores.' : ''}`
         : '';
@@ -58,15 +118,21 @@ export class TesteComponent {
           text: `Comece a experiência. Apresente-se brevemente em português, diga que faremos uma pequena avaliação do meu nível e faça a primeira pergunta em inglês, adequada a iniciante. Faça apenas uma pergunta.${pastContext}`,
         },
       ]);
+      const session = await this.history.createSession();
+      this.recordTelemetry('session_start', performance.now() - startedAt, true);
+      this.sessionId = session.id;
+      this.sessionStartedAt = session.startedAt;
       this.messages.push({ role: 'assistant', text: result.reply });
       await this.persistMessage('assistant', result.reply);
+      this.saveDraft();
       this.scrollConversationToBottom();
       this.speak(result.reply);
     } catch (error) {
-      this.started = false;
+      this.recordTelemetry('session_start', performance.now() - startedAt, false, this.failureCode(error));
       this.errorMessage = this.errorText(error);
     } finally {
       this.loading = false;
+      this.retryAttempt = false;
       this.changeDetector.markForCheck();
     }
   }
@@ -78,23 +144,56 @@ export class TesteComponent {
     this.draft = '';
     this.messages.push({ role: 'user', text });
     await this.persistMessage('user', text);
+    this.saveDraft();
     this.scrollConversationToBottom();
     await this.requestReply();
   }
 
   async finishSession() {
     if (this.loading || this.sessionFinished || this.messages.length < 2) return;
-    const result = await this.requestReply(true);
-    if (!result?.evaluation) {
-      if (result) this.errorMessage = 'O relatório apareceu na conversa, mas veio sem a avaliação estruturada para salvar.';
-      return;
-    }
+    this.loading = true;
+    this.errorMessage = '';
+    const started = performance.now();
     try {
-      await this.history.finishSession(this.sessionId, this.sessionStartedAt, result.evaluation);
+      const evaluation = await this.tutor.evaluate(this.messages.slice(-40));
+      const report = this.formatEvaluation(evaluation);
+      await this.history.finishSession(this.sessionId, this.sessionStartedAt, evaluation);
+      this.recordTelemetry(this.retryAttempt ? 'evaluation_retry' : 'evaluation', performance.now() - started, true);
+      const reportMessageIndex = this.messages.findIndex((message) =>
+        message.role === 'assistant' && this.tutor.parseEvaluation(message.text) !== null,
+      );
+      if (reportMessageIndex >= 0) {
+        this.messages[reportMessageIndex] = { role: 'assistant', text: report };
+        try {
+          await this.history.replaceMessage(this.sessionId, reportMessageIndex + 1, report);
+        } catch (error) {
+          this.historyWarning = `O relatÃ³rio foi gerado, mas a transcriÃ§Ã£o nÃ£o foi atualizada: ${this.errorText(error)}`;
+        }
+      } else {
+        this.messages.push({ role: 'assistant', text: report });
+        await this.persistMessage('assistant', report);
+      }
       this.sessionFinished = true;
+      this.retryingEvaluation = false;
+      localStorage.removeItem(this.draftStorageKey);
+      await this.router.navigate(['/speaking/history']);
     } catch (error) {
+      this.recordTelemetry(this.retryAttempt ? 'evaluation_retry' : 'evaluation', performance.now() - started, false, this.failureCode(error));
+      this.retryingEvaluation = true;
       this.errorMessage = this.errorText(error);
+      this.saveDraft();
+    } finally {
+      this.loading = false;
+      this.retryAttempt = false;
+      this.changeDetector.markForCheck();
     }
+  }
+
+  retryReply() {
+    this.retryAttempt = true;
+    if (this.retryingEvaluation) return this.finishSession();
+    if (!this.sessionId && !this.messages.length) return this.start();
+    return this.requestReply();
   }
 
   toggleMicrophone() {
@@ -131,27 +230,37 @@ export class TesteComponent {
     this.recognition = null;
     this.listening = false;
     this.messages = [];
+    this.sessionId = '';
+    this.sessionStartedAt = 0;
     this.started = false;
     this.sessionFinished = false;
+    this.retryingEvaluation = false;
     this.errorMessage = '';
     this.historyWarning = '';
+    localStorage.removeItem(this.draftStorageKey);
   }
 
   private async requestReply(finish = false): Promise<TutorReply | null> {
     this.loading = true;
     this.errorMessage = '';
+    const started = performance.now();
     try {
       const result = await this.tutor.respond(this.messages.slice(-12), finish);
+      this.recordTelemetry(this.retryAttempt ? 'reply_retry' : 'reply', performance.now() - started, true);
       this.messages.push({ role: 'assistant', text: result.reply });
       await this.persistMessage('assistant', result.reply);
+      this.saveDraft();
       this.scrollConversationToBottom();
       this.speak(result.reply);
       return result;
     } catch (error) {
+      this.recordTelemetry(this.retryAttempt ? 'reply_retry' : 'reply', performance.now() - started, false, this.failureCode(error));
+      this.retryingEvaluation = false;
       this.errorMessage = this.errorText(error);
       return null;
     } finally {
       this.loading = false;
+      this.retryAttempt = false;
       this.changeDetector.markForCheck();
     }
   }
@@ -169,11 +278,49 @@ export class TesteComponent {
   }
 
   private async persistMessage(role: 'user' | 'assistant', content: string) {
+    if (!this.sessionId) return;
     try {
       await this.history.saveMessage(this.sessionId, this.messages.length, role, content);
     } catch (error) {
       this.historyWarning = `Uma mensagem não foi salva no histórico: ${this.errorText(error)}`;
     }
+  }
+
+  private saveDraft() {
+    if (!this.sessionId) return;
+    try {
+      localStorage.setItem(this.draftStorageKey, JSON.stringify({
+        sessionId: this.sessionId,
+        sessionStartedAt: this.sessionStartedAt,
+        messages: this.messages,
+      }));
+    } catch { /* Session transcript remains available in Supabase. */ }
+  }
+
+  private recordTelemetry(operation: string, durationMs: number, succeeded: boolean, failureCode: string | null = null) {
+    void this.history.recordTechnicalEvent(this.sessionId || null, operation, durationMs, succeeded, failureCode);
+    try {
+      const key = 'speaking-technical-events-v1';
+      const stored = JSON.parse(localStorage.getItem(key) ?? '[]');
+      const events = Array.isArray(stored) ? stored : [];
+      events.push({ operation, durationMs: Math.round(durationMs), succeeded, failureCode, at: new Date().toISOString() });
+      localStorage.setItem(key, JSON.stringify(events.slice(-50)));
+    } catch { /* Best-effort local diagnostics; no transcript or audio is stored. */ }
+  }
+
+  private failureCode(error: unknown) {
+    const message = this.errorText(error).toLowerCase();
+    if (message.includes('expirou') || message.includes('entre na sua conta')) return 'authentication';
+    if (message.includes('limite') || message.includes('429')) return 'rate_limit';
+    if (message.includes('configurado') || message.includes('503')) return 'configuration';
+    if (message.includes('resposta inválida') || message.includes('dados incompletos')) return 'invalid_response';
+    return 'request_failed';
+  }
+
+  private formatEvaluation(evaluation: import('../core/speaking-history.service').SpeakingEvaluation) {
+    const scores = evaluation.scores;
+    const priorities = evaluation.priorities.map((item, index) => `${index + 1}. ${item}`).join('\n');
+    return `Relatório da sessão\n\n${evaluation.summary}\n\nNotas (0–10): Fluência ${scores.fluency}, Gramática ${scores.grammar}, Vocabulário ${scores.vocabulary}, Compreensão ${scores.comprehension}. Pronúncia: não avaliada sem áudio.${priorities ? `\n\nPrioridades:\n${priorities}` : ''}`;
   }
 
   private scrollConversationToBottom() {

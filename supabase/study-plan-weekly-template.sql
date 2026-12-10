@@ -48,6 +48,7 @@ begin
   where user_id = v_user_id
     and plan_name = 'Rotina semanal'
     and starts_on >= p_start_date
+    and starts_on <= p_end_date
     and status <> 'completed';
   get diagnostics v_deleted = row_count;
 

@@ -57,7 +57,7 @@ export class FlashcardGenerationService {
         }
         if (error.context.status === 429) {
           throw new Error(
-            'O limite gratuito do Gemini pode ter sido atingido. Tente novamente mais tarde; nenhuma cobrança ou modelo pago será usado.',
+            'Limite diário de uso da IA atingido. Tente novamente após 24 horas.',
           );
         }
         if (error.context.status === 503) {
@@ -159,7 +159,7 @@ export class FlashcardGenerationService {
         }
         if (error.context.status === 429) {
           throw new Error(
-            'O limite gratuito do Gemini pode ter sido atingido. Tente novamente mais tarde.',
+            'Limite diário de uso da IA atingido. Tente novamente após 24 horas.',
           );
         }
         if (error.context.status === 503) {

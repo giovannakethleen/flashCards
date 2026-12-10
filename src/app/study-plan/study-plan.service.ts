@@ -281,6 +281,110 @@ export class StudyPlanService {
     if (error) {
       throw new Error(error.message || 'Não foi possível salvar a atividade.');
     }
+    if (activityId && input.status === 'completed') {
+      await this.syncCompletedActivity(input, activityId);
+    }
+  }
+
+  async createActivity(input: StudyActivityInput): Promise<string> {
+    const client = this.getClient();
+    const user = this.getCurrentUser();
+    const { data, error } = await client
+      .from('study_plan_activities')
+      .insert({ ...input, user_id: user.id, updated_at: new Date().toISOString() })
+      .select('id')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Não foi possível salvar a atividade.');
+    }
+    return data.id;
+  }
+
+  async syncCompletedActivity(input: StudyActivityInput, activityId: string): Promise<void> {
+    const client = this.getClient();
+    const user = this.getCurrentUser();
+    const minutes = input.actual_duration_minutes;
+    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
+      throw new Error('Informe um tempo real entre 1 e 1440 minutos.');
+    }
+
+    if (minutes === null) {
+      const { error } = await client
+        .from('study_time_logs')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('study_plan_activity_id', activityId);
+      if (error) throw this.progressSyncError(error);
+    } else {
+      const category: Record<StudyActivityType, string> = {
+        study_lesson: 'lesson',
+        flashcard_review: 'flashcards',
+        watch_video: 'listening',
+        write_english: 'writing',
+        conversation_class: 'class',
+        ef_review: 'lesson',
+      };
+      const payload = {
+        user_id: user.id,
+        log_date: input.starts_on,
+        category: category[input.activity_type],
+        minutes,
+        note: input.completion_note?.trim() || input.title,
+        study_plan_activity_id: activityId,
+      };
+      const { data: existing, error: lookupError } = await client
+        .from('study_time_logs')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('study_plan_activity_id', activityId)
+        .maybeSingle();
+      if (lookupError) throw this.progressSyncError(lookupError);
+
+      const result = existing
+        ? await client
+            .from('study_time_logs')
+            .update(payload)
+            .eq('id', existing.id)
+            .eq('user_id', user.id)
+        : await client.from('study_time_logs').insert(payload);
+      if (result.error) throw this.progressSyncError(result.error);
+    }
+
+    if (input.activity_type === 'conversation_class') {
+      if (minutes === null) {
+        const { error } = await client
+          .from('speaking_sessions')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('study_plan_activity_id', activityId);
+        if (error) throw this.progressSyncError(error);
+      } else {
+        const { error } = await client.from('speaking_sessions').upsert(
+          {
+            user_id: user.id,
+            study_plan_activity_id: activityId,
+            session_date: input.starts_on,
+            kind: 'individual',
+            minutes,
+            notes: input.title,
+          },
+          { onConflict: 'study_plan_activity_id' },
+        );
+        if (error) throw this.progressSyncError(error);
+      }
+    }
+  }
+
+  private progressSyncError(error: { code?: string; message?: string }) {
+    if (
+      error.code === '42P10' ||
+      (['PGRST204', '42703'].includes(error.code ?? '') &&
+        /study_plan_activity_id/i.test(error.message ?? ''))
+    ) {
+      return new Error('Execute supabase/study-plan-quick-log.sql no SQL Editor do Supabase para sincronizar tempo e conversações.');
+    }
+    return new Error(error.message || 'Não foi possível atualizar o tempo no progresso.');
   }
 
   async saveActivities(inputs: StudyActivityInput[]): Promise<void> {
@@ -486,9 +590,25 @@ export class StudyPlanService {
     localStorage.removeItem(this.activityTimerStorageKey);
   }
 
-  async deleteActivity(activityId: string): Promise<void> {
+  async deleteActivity(activityId: string, activityType: StudyActivityType): Promise<void> {
     const client = this.getClient();
     const user = this.getCurrentUser();
+    if (activityType === 'conversation_class') {
+      const { error: sessionError } = await client
+        .from('speaking_sessions')
+        .delete()
+        .eq('study_plan_activity_id', activityId)
+        .eq('user_id', user.id);
+      if (sessionError) throw this.progressSyncError(sessionError);
+    }
+
+    const { error: logError } = await client
+      .from('study_time_logs')
+      .delete()
+      .eq('study_plan_activity_id', activityId)
+      .eq('user_id', user.id);
+    if (logError) throw this.progressSyncError(logError);
+
     const { error } = await client
       .from('study_plan_activities')
       .delete()

@@ -43,13 +43,13 @@
       </section>
     }
     <section class="session-list" aria-label="Sessões anteriores">
-      @for (session of sessions; track session.id) {
+      @for (session of paginatedSessions; track session.id + ':' + $index) {
         <article class="session-card">
           <button class="session-toggle" type="button" [attr.aria-expanded]="expandedSessionId === session.id" (click)="toggleSession(session.id)">
             <span class="session-calendar" aria-hidden="true">◷</span>
             <span class="session-title">
-              <strong>{{ session.topic || 'Conversação em inglês' }}</strong>
-              <small>{{ session.started_at | date:'d MMM y, HH:mm':'':'America/Sao_Paulo' }} · {{ durationLabel(session) }} · Professor IA</small>
+              <strong>{{ sessionTitle(session) }}</strong>
+              <small>{{ session.started_at | date:'d MMM y, HH:mm':'America/Sao_Paulo' }} · {{ durationLabel(session) }} · Professor IA</small>
             </span>
             <span class="level-badge" [class.no-level]="!session.cefr_level">{{ session.cefr_level || 'Não finalizada' }}</span>
             <span class="toggle-icon" aria-hidden="true">{{ expandedSessionId === session.id ? '−' : '+' }}</span>
@@ -80,6 +80,15 @@
                 <p class="incomplete-note">Esta sessão foi interrompida antes da avaliação final.</p>
               }
 
+              @if (!session.evaluation) {
+                <div class="unfinished-actions">
+                  <a class="resume-link" [routerLink]="['/speaking']" [queryParams]="{ session: session.id, action: 'continue' }">Continuar</a>
+                  @if (session.messages.length >= 2) {
+                    <a class="resume-link evaluate-link" [routerLink]="['/speaking']" [queryParams]="{ session: session.id, action: 'evaluate' }">Avaliar agora</a>
+                  }
+                </div>
+              }
+
               <details class="transcript">
                 <summary>Ver conversa ({{ messageCountLabel(session.messages.length) }})</summary>
                 <div class="transcript-messages">
@@ -98,5 +107,12 @@
         </article>
       }
     </section>
+    @if (totalPages > 1) {
+      <nav class="pagination" aria-label="Paginação do histórico">
+        <button type="button" (click)="changePage(currentPage - 1)" [disabled]="currentPage === 1" aria-label="Página anterior">← Anterior</button>
+        <span>Página {{ currentPage }} de {{ totalPages }}</span>
+        <button type="button" (click)="changePage(currentPage + 1)" [disabled]="currentPage === totalPages" aria-label="Próxima página">Próxima →</button>
+      </nav>
+    }
   }
 </main>

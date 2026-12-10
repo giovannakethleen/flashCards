@@ -83,8 +83,11 @@ import { CourseProgressService, type Goal } from '../study-plan/course-progress.
       .settings-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
       .settings-form label { display: grid; align-content: start; gap: 6px; color: #dbeafe; font-size: .84rem; }
       .settings-form input { width: 100%; box-sizing: border-box; min-height: 42px; padding: 8px 10px; border: 1px solid #36506e; border-radius: 9px; background: #0b1423; color: #e5e7eb; color-scheme: dark; font: inherit; }
+      .settings-form input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+      .settings-form input[type='number']::-webkit-inner-spin-button,
+      .settings-form input[type='number']::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
       .settings-form small { color: #9fb2cb; line-height: 1.4; }
-      .settings-form button { justify-self: start; }
+      .settings-form button { justify-self: start; align-self: start; min-height: 40px; padding-inline: 14px; }
       .actions { display: flex; flex-wrap: wrap; gap: 10px; }
       button { min-height: 42px; padding: 0 14px; border: 1px solid #36506e; border-radius: 9px; background: #182438; color: #dbeafe; font: inherit; font-weight: 700; cursor: pointer; }
       button.primary { border-color: #0e7490; background: #0e7490; color: #ecfeff; }

@@ -286,7 +286,13 @@ export class CardService {
 
       if (filters?.search) {
         const term = filters.search.trim();
-        query = query.or(`english_text.ilike.%${term}%,portuguese_text.ilike.%${term}%`);
+        if (term) {
+          const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+          const filterValue = `"${pattern.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+          query = query.or(
+            `english_text.ilike.${filterValue},portuguese_text.ilike.${filterValue}`,
+          );
+        }
       }
 
       if (filters?.category) {

@@ -40,25 +40,113 @@ alter table public.flashcard_activity add constraint flashcard_activity_review_c
   or (activity_type in ('card_added','quiz') and review_result is null)
 );
 
+create or replace function public.normalize_quiz_answer(p_text text)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_text text := lower(replace(coalesce(p_text, ''), '’', ''''));
+begin
+  v_text := regexp_replace(v_text, '\m(can)''t\M', 'cannot', 'g');
+  v_text := regexp_replace(v_text, '\m(don|doesn|didn|isn|aren|wasn|weren|hasn|haven|hadn|wouldn|couldn|shouldn|mustn)''t\M', '\1 not', 'g');
+  v_text := regexp_replace(v_text, '\m(i|you|we|they|he|she|it|that|there|what|who|where|when|how|here)''m\M', '\1 am', 'g');
+  v_text := regexp_replace(v_text, '\m(you|we|they|i)''re\M', '\1 are', 'g');
+  v_text := regexp_replace(v_text, '\m(he|she|it|that|there|what|who|where|when|how|here)''s\M', '\1 is', 'g');
+  v_text := regexp_replace(v_text, '\m(you|we|they|i)''ve\M', '\1 have', 'g');
+  v_text := regexp_replace(v_text, '\mwon''t\M', 'will not', 'g');
+  v_text := regexp_replace(v_text, '\mshan''t\M', 'shall not', 'g');
+  v_text := regexp_replace(v_text, '[[:punct:]]+', ' ', 'g');
+  return btrim(regexp_replace(v_text, '\s+', ' ', 'g'));
+end;
+$$;
+revoke all on function public.normalize_quiz_answer(text) from public, anon, authenticated;
+
+create or replace function public.quiz_answers_close_enough(p_answer text, p_expected text)
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_answer text := public.normalize_quiz_answer(p_answer);
+  v_expected text := public.normalize_quiz_answer(p_expected);
+  v_answer_length integer := char_length(v_answer);
+  v_expected_length integer := char_length(v_expected);
+  v_previous integer[];
+  v_current integer[];
+  v_cost integer;
+  i integer;
+  j integer;
+begin
+  if v_answer = v_expected then return true; end if;
+  if abs(v_answer_length - v_expected_length) > 2
+    or greatest(v_answer_length, v_expected_length) > 500
+  then return false; end if;
+
+  select array_agg(sequence.value order by sequence.value)
+    into v_previous from generate_series(0, v_expected_length) as sequence(value);
+  v_current := array_fill(0, array[v_expected_length + 1]);
+  for i in 1..v_answer_length loop
+    v_current[1] := i;
+    for j in 1..v_expected_length loop
+      v_cost := case when substr(v_answer, i, 1) = substr(v_expected, j, 1) then 0 else 1 end;
+      v_current[j + 1] := least(v_previous[j + 1] + 1, v_current[j] + 1, v_previous[j] + v_cost);
+    end loop;
+    v_previous := v_current;
+  end loop;
+  return v_previous[v_expected_length + 1] <= 2;
+end;
+$$;
+revoke all on function public.quiz_answers_close_enough(text, text) from public, anon, authenticated;
+
 create or replace function public.finish_flashcard_quiz(
   p_scope text, p_total_questions integer, p_correct_count integer, p_duration_seconds integer,
   p_answers jsonb, p_retake_of uuid default null
 ) returns uuid language plpgsql security definer set search_path = '' as $$
 declare
-  v_user uuid := auth.uid(); v_quiz uuid; v_answer jsonb; v_card uuid; v_correct boolean;
+  v_user uuid := auth.uid();
+  v_quiz uuid;
+  v_answer jsonb;
+  v_card uuid;
+  v_correct boolean;
+  v_correct_count integer := 0;
+  v_question_type text;
+  v_user_answer text;
+  v_expected_answer text;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if jsonb_typeof(p_answers) <> 'array' or jsonb_array_length(p_answers) <> p_total_questions then raise exception 'Invalid answers'; end if;
-  if p_correct_count <> (select count(*) from jsonb_array_elements(p_answers) as answers(value) where coalesce((answers.value->>'is_correct')::boolean,false)) then raise exception 'Invalid score'; end if;
+  if p_total_questions < 1 or p_duration_seconds < 0 then raise exception 'Invalid quiz totals'; end if;
   if p_retake_of is not null and not exists(select 1 from public.quizzes where id=p_retake_of and user_id=v_user) then raise exception 'Invalid original quiz'; end if;
   insert into public.quizzes(user_id,scope,total_questions,correct_count,duration_seconds,retake_of)
-  values(v_user,coalesce(nullif(trim(p_scope),''),'Prova'),p_total_questions,p_correct_count,p_duration_seconds,p_retake_of) returning id into v_quiz;
+  values(v_user,coalesce(nullif(trim(p_scope),''),'Prova'),p_total_questions,0,p_duration_seconds,p_retake_of) returning id into v_quiz;
   for v_answer in select value from jsonb_array_elements(p_answers) loop
+    if jsonb_typeof(v_answer) <> 'object'
+      or coalesce(v_answer->>'question_type', '') not in ('multiple_pt_en','multiple_en_pt','typed')
+      or coalesce(jsonb_typeof(v_answer->'user_answer'), '') <> 'string'
+    then raise exception 'Invalid quiz answer'; end if;
     v_card := nullif(v_answer->>'card_id','')::uuid;
-    v_correct := coalesce((v_answer->>'is_correct')::boolean,false);
-    if not exists(select 1 from public.flashcards where id=v_card and user_id=v_user) then raise exception 'Invalid card'; end if;
+    v_question_type := v_answer->>'question_type';
+    v_user_answer := v_answer->>'user_answer';
+    select case when v_question_type = 'multiple_en_pt' then portuguese_text else english_text end
+      into v_expected_answer
+      from public.flashcards where id=v_card and user_id=v_user;
+    if not found then raise exception 'Invalid card'; end if;
+    v_correct := public.normalize_quiz_answer(v_user_answer) = public.normalize_quiz_answer(v_expected_answer);
+    if not v_correct
+      and v_question_type = 'typed'
+      and btrim(v_user_answer) <> ''
+      and jsonb_typeof(v_answer->'is_correct') = 'boolean'
+      and coalesce((v_answer->>'is_correct')::boolean, false)
+      and public.quiz_answers_close_enough(v_user_answer, v_expected_answer)
+    then
+      v_correct := true;
+    end if;
+    if v_correct then v_correct_count := v_correct_count + 1; end if;
     insert into public.quiz_answers(user_id,quiz_id,card_id,question_type,user_answer,is_correct)
-    values(v_user,v_quiz,v_card,v_answer->>'question_type',coalesce(v_answer->>'user_answer',''),v_correct);
+    values(v_user,v_quiz,v_card,v_question_type,v_user_answer,v_correct);
     insert into public.flashcard_activity(user_id,card_id,activity_type,occurred_at)
     values(v_user,v_card,'quiz',now());
     if not v_correct then
@@ -67,6 +155,7 @@ begin
       where id=v_card and user_id=v_user;
     end if;
   end loop;
+  update public.quizzes set correct_count = v_correct_count where id = v_quiz and user_id = v_user;
   return v_quiz;
 end; $$;
 revoke all on function public.finish_flashcard_quiz(text,integer,integer,integer,jsonb,uuid) from public, anon;

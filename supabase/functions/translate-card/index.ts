@@ -84,6 +84,7 @@ Deno.serve(async (request) => {
   }
 
   const authClient = createClient(supabaseUrl, supabaseKey, {
+    global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: authError } = await authClient.auth.getUser(bearerMatch[1]);
@@ -131,6 +132,16 @@ Deno.serve(async (request) => {
   const characterCount = Array.from(text).length;
   if (!text || characterCount > MAX_TEXT_CHARACTERS) {
     return response({ error: 'invalid_text' }, 400);
+  }
+
+  const { data: usageAllowed, error: usageError } = await authClient.rpc('consume_ai_request', {
+    p_feature: 'translation',
+  });
+  if (usageError) {
+    return response({ error: 'usage_limit_unavailable' }, 503);
+  }
+  if (usageAllowed !== true) {
+    return response({ error: 'translation_user_limit_reached' }, 429);
   }
 
   let geminiResponse: Response;

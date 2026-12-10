@@ -17,6 +17,10 @@ h2 { margin: 1.1rem 0 .35rem; color: #e5e7eb; font-size: 1.25rem; }
 .empty-state p { max-width: 46ch; color: #a9b8ca; line-height: 1.65; }
 .primary-link { display: inline-block; margin-top: .6rem; padding: .7rem 1rem; border-radius: 9px; background: #0284c7; color: white; font-size: .85rem; font-weight: 750; text-decoration: none; }
 .session-list { display: grid; gap: .75rem; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: .8rem; margin: 1.25rem 0 .5rem; color: #9aabc1; font-size: .82rem; }
+.pagination button { padding: .55rem .8rem; border: 1px solid #34465e; border-radius: 9px; background: #101b2b; color: #a9dfff; font: inherit; font-weight: 700; cursor: pointer; }
+.pagination button:hover:not(:disabled) { background: #172438; }
+.pagination button:disabled { opacity: .45; cursor: not-allowed; }
 .comparison-card { margin-bottom: 1rem; padding: 1.1rem; border: 1px solid rgba(56,189,248,.2); border-radius: 16px; background: linear-gradient(135deg, rgba(14,116,144,.13), rgba(15,24,40,.88)); }
 .comparison-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .comparison-heading .eyebrow { margin-bottom: .35rem; }
@@ -49,6 +53,11 @@ h2 { margin: 1.1rem 0 .35rem; color: #e5e7eb; font-size: 1.25rem; }
 .priorities h3 { margin: 0 0 .5rem; color: #a9dfff; font-size: .82rem; }
 .priorities ol { display: grid; gap: .4rem; margin: 0; padding-left: 1.25rem; color: #bdcad8; font-size: .82rem; line-height: 1.5; }
 .incomplete-note { color: #a9b8ca; font-size: .84rem; }
+.unfinished-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin: .8rem 0; }
+.resume-link { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: .5rem .8rem; border: 1px solid rgba(56,189,248,.3); border-radius: 9px; background: rgba(56,189,248,.08); color: #a9dfff; font-size: .8rem; font-weight: 750; text-decoration: none; }
+.resume-link:hover { background: rgba(56,189,248,.16); }
+.evaluate-link { border-color: rgba(52,211,153,.3); background: rgba(52,211,153,.08); color: #86efac; }
+.evaluate-link:hover { background: rgba(52,211,153,.15); }
 .transcript { margin-top: 1rem; border-top: 1px solid rgba(148,163,184,.12); padding-top: .85rem; }
 .transcript summary { color: #7dd3fc; font-size: .82rem; font-weight: 700; cursor: pointer; }
 .transcript-messages { display: grid; gap: .65rem; max-height: 460px; overflow: auto; margin-top: .85rem; padding-right: .35rem; scrollbar-color: #42536a transparent; scrollbar-width: thin; }

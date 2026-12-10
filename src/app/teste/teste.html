@@ -64,7 +64,17 @@
         </div>
       </form>
 
-      @if (errorMessage) { <p class="error-message" role="alert">{{ errorMessage }}</p> }
+      @if (errorMessage) {
+        <div class="error-message" role="alert">
+          <p>{{ errorMessage }}</p>
+          <div class="recovery-actions">
+            <button type="button" class="secondary-button" [disabled]="loading" (click)="retryReply()">Tentar novamente</button>
+            @if (hasActiveSession && messages.length >= 2) {
+              <button type="button" class="finish-button" [disabled]="loading" (click)="finishSession()">Encerrar e avaliar</button>
+            }
+          </div>
+        </div>
+      }
       @if (historyWarning) { <p class="error-message" role="status">{{ historyWarning }}</p> }
       <footer class="conversation-footer">
         <span>Mensagens salvas na sua conta. Áudio não armazenado; pronúncia não avaliada nesta versão.</span>

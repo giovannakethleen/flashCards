@@ -42,6 +42,28 @@ function isMissingTable(error: { code?: string; message?: string }) {
   return ['PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code ?? '');
 }
 
+function isValidEvaluation(value: unknown): value is SpeakingEvaluation {
+  if (!value || typeof value !== 'object') return false;
+  const evaluation = value as Partial<SpeakingEvaluation>;
+  const scores = evaluation.scores;
+  return typeof evaluation.summary === 'string' &&
+    Array.isArray(evaluation.priorities) &&
+    !!scores &&
+    ['fluency', 'grammar', 'vocabulary', 'comprehension'].every((key) => {
+      const score = scores[key as keyof typeof scores];
+      return typeof score === 'number' && Number.isFinite(score);
+    }) &&
+    (scores.pronunciation === null || typeof scores.pronunciation === 'number');
+}
+
+function normalizeCefrLevel(value: unknown): SpeakingEvaluation['cefrLevel'] {
+  if (typeof value !== 'string') return null;
+  const level = value.trim().toUpperCase();
+  return ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].includes(level)
+    ? level as SpeakingEvaluation['cefrLevel']
+    : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SpeakingHistoryService {
   private async clientAndUser() {
@@ -88,6 +110,37 @@ export class SpeakingHistoryService {
     }
   }
 
+  async replaceMessage(sessionId: string, sequenceNumber: number, content: string) {
+    const { client, userId } = await this.clientAndUser();
+    const { error } = await client.from('speaking_session_messages').update({ content: content.slice(0, 6000) })
+      .eq('session_id', sessionId)
+      .eq('user_id', userId)
+      .eq('sequence_number', sequenceNumber);
+    if (error) throw new Error(error.message || 'NÃ£o foi possÃ­vel atualizar a mensagem do relatÃ³rio.');
+  }
+
+  async recordTechnicalEvent(
+    sessionId: string | null,
+    eventType: string,
+    durationMs: number,
+    succeeded: boolean,
+    failureCode: string | null = null,
+  ) {
+    try {
+      const { client, userId } = await this.clientAndUser();
+      await client.from('speaking_session_events').insert({
+        user_id: userId,
+        session_id: sessionId,
+        event_type: eventType,
+        duration_ms: Math.max(0, Math.min(120_000, Math.round(durationMs))),
+        succeeded,
+        failure_code: failureCode?.slice(0, 80) ?? null,
+      });
+    } catch {
+      // Diagnostics are best-effort and never block the conversation.
+    }
+  }
+
   async finishSession(sessionId: string, startedAt: number, evaluation: SpeakingEvaluation) {
     const { client } = await this.clientAndUser();
     const finishedAt = new Date();
@@ -113,7 +166,17 @@ export class SpeakingHistoryService {
       if (isMissingTable(error)) throw new Error('O histórico ainda não está configurado. Execute supabase/speaking-history.sql no SQL Editor do Supabase.');
       throw new Error(error.message || 'Não foi possível carregar o histórico.');
     }
-    const sessions = (data ?? []) as Omit<SpeakingHistoryEntry, 'messages'>[];
+    // A session row is created before the tutor replies. If the request fails
+    // (or the user leaves immediately), that row has no useful history and
+    // otherwise appears as an empty card in the history screen.
+    const sessions = ((data ?? []) as Omit<SpeakingHistoryEntry, 'messages'>[])
+      .filter((session) => typeof session.id === 'string' && session.id.trim().length > 0)
+      .map((session) => ({
+        ...session,
+        topic: session.topic?.trim() || null,
+        cefr_level: normalizeCefrLevel(session.cefr_level),
+        evaluation: isValidEvaluation(session.evaluation) ? session.evaluation : null,
+      }));
     if (!sessions.length) return [];
     const { data: messageData, error: messageError } = await client.from('speaking_session_messages')
       .select('id,session_id,sequence_number,role,content,created_at')
@@ -130,7 +193,14 @@ export class SpeakingHistoryService {
       list.push(message);
       messagesBySession.set(message.session_id, list);
     }
-    return sessions.map((session) => ({ ...session, messages: messagesBySession.get(session.id) ?? [] }));
+    return sessions
+      .map((session) => ({ ...session, messages: messagesBySession.get(session.id) ?? [] }))
+      .filter((session) => session.messages.length > 0 || Boolean(session.evaluation));
+  }
+
+  async getSession(sessionId: string): Promise<SpeakingHistoryEntry | null> {
+    const sessions = await this.listHistory();
+    return sessions.find((session) => session.id === sessionId) ?? null;
   }
 
   async recentReports(limit = 5): Promise<SpeakingEvaluation[]> {

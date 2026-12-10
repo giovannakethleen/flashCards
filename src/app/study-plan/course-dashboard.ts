@@ -41,10 +41,36 @@ import {
           <div class="wide-bar"><i [style.width.%]="todayPercent"></i></div>
           <div class="metric-head"><span>Esta semana</span><b>{{ hours(weekMinutes) }} / {{ hours(weeklyGoal) }} h</b></div>
           <div class="wide-bar"><i class="week-fill" [style.width.%]="weekPercent"></i></div>
-          <small>{{ hours(totalMinutes) }} h em atividades registradas · Projeção até o embarque: {{ goal.departure_date_confirmed ? projectedHours === null ? 'sem dados suficientes' : projectedHours + ' h, baseada no histórico registrado' : 'data não confirmada' }}</small>
-          <small>Meta semanal: {{ hours(weeklyGoal) }} h. <a routerLink="/settings">Alterar em Configurações</a></small>
-          <small>{{ sessionsThisWeek }} / {{ weeklySessionsGoal }} aulas de conversação nesta semana · {{ streak }} dias de sequência, com uma folga por semana.</small>
-          <small>{{ goal.departure_date_confirmed ? daysToDeparture + ' dias até o embarque.' : 'Defina a data da viagem em Configurações para ver a contagem.' }}</small>
+          <div class="summary-details" aria-label="Resumo das metas e atividades">
+            <div class="detail-item">
+              <span class="detail-label">Total registrado</span>
+              <strong>{{ hours(totalMinutes) }} h</strong>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Projeção até o embarque</span>
+              <strong>{{ goal.departure_date_confirmed ? projectedHours === null ? 'Sem dados suficientes' : projectedHours + ' h' : 'Data não confirmada' }}</strong>
+              @if (goal.departure_date_confirmed && projectedHours !== null) { <small>Com base no seu histórico</small> }
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Meta semanal</span>
+              <strong>{{ hours(weeklyGoal) }} h</strong>
+              <a routerLink="/settings">Alterar em Configurações</a>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Conversação nesta semana</span>
+              <strong>{{ sessionsThisWeek }} / {{ weeklySessionsGoal }} aulas</strong>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Sequência</span>
+              <strong>{{ streak }} dias</strong>
+              <small>Com uma folga por semana</small>
+            </div>
+            <div class="detail-item departure-detail">
+              <span class="detail-label">Até o embarque</span>
+              <strong>{{ goal.departure_date_confirmed ? daysToDeparture + ' dias' : '—' }}</strong>
+              @if (!goal.departure_date_confirmed) { <small>Defina a data em Configurações</small> }
+            </div>
+          </div>
         </article>
         @if (categoryAlerts.length) { <p class="category-alert">Categorias abaixo da metade do recomendado nos últimos 3 dias com estudo registrado: {{ categoryAlerts.join(', ') }}.</p> }
 
@@ -110,6 +136,13 @@ import {
       .wide-bar i, .bar i { display: block; height: 100%; background: #16bfe3; border-radius: 8px; }
       .wide-bar i.week-fill { background: #6185ff; }
       .metric-head { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+      .summary-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+      .detail-item { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 12px; border: 1px solid #263754; border-radius: 10px; background: #15243a; }
+      .detail-label { color: #9fb2cb; font-size: .76rem; }
+      .detail-item strong { color: #e5efff; font-size: .98rem; line-height: 1.3; overflow-wrap: anywhere; }
+      .detail-item small { color: #8398b5; line-height: 1.35; }
+      .detail-item a { width: fit-content; color: #75ddf4; font-size: .8rem; text-decoration: none; }
+      .detail-item a:hover { text-decoration: underline; }
       .course-progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
       .course-progress-grid article { min-width: 0; }
       .bar { height: 8px; }
@@ -124,7 +157,8 @@ import {
       .rhythm-metrics > div { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: #15243a; }
       .rhythm-metrics strong { color: #75ddf4; font-size: 1.1rem; }
       .details-link { color: #75ddf4; text-decoration: none; }
-      @media (max-width: 650px) { .course-progress-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 650px) { .course-progress-grid { grid-template-columns: 1fr; } .summary-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 380px) { .summary-details { grid-template-columns: 1fr; } }
     `,
   ],
 })

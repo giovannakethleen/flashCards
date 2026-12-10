@@ -3,6 +3,14 @@ alter table public.study_plan_activities
   add column if not exists course_lesson_id uuid
   references public.course_lessons(id) on delete set null;
 
+alter table public.study_time_logs
+  add column if not exists study_plan_activity_id uuid
+  references public.study_plan_activities(id) on delete set null;
+
+create unique index if not exists idx_study_time_logs_study_plan_activity
+  on public.study_time_logs (study_plan_activity_id)
+  where study_plan_activity_id is not null;
+
 create index if not exists idx_study_plan_activities_course_lesson
   on public.study_plan_activities (course_lesson_id)
   where course_lesson_id is not null;
@@ -37,12 +45,20 @@ begin
     update public.study_plan_activities
       set status = 'completed', updated_at = now()
       where course_lesson_id = p_lesson_id and user_id = v_user_id
-      returning actual_duration_minutes as minutes, title
+      returning id, actual_duration_minutes as minutes, title
   loop
     if v_activity.minutes between 1 and 1440 then
-      insert into public.study_time_logs(user_id, log_date, category, minutes, note)
-      values (v_user_id, (now() at time zone 'America/Sao_Paulo')::date, 'lesson',
-        v_activity.minutes, v_activity.title);
+      insert into public.study_time_logs(
+        user_id, log_date, category, minutes, note, study_plan_activity_id
+      ) values (
+        v_user_id, (now() at time zone 'America/Sao_Paulo')::date, 'lesson',
+        v_activity.minutes, v_activity.title, v_activity.id
+      ) on conflict (study_plan_activity_id) where study_plan_activity_id is not null
+      do update set
+        log_date = excluded.log_date,
+        category = excluded.category,
+        minutes = excluded.minutes,
+        note = excluded.note;
     end if;
   end loop;
 end;
@@ -123,14 +139,22 @@ begin
       when 'conversation_class' then 'class'
       when 'ef_review' then 'lesson'
     end;
-    insert into public.study_time_logs(user_id, log_date, category, minutes, note)
+    insert into public.study_time_logs(
+      user_id, log_date, category, minutes, note, study_plan_activity_id
+    )
     values (
       v_user_id,
       (now() at time zone 'America/Sao_Paulo')::date,
       v_category,
       p_actual_minutes,
-      coalesce(nullif(trim(coalesce(p_note, '')), ''), v_activity.title)
-    );
+      coalesce(nullif(trim(coalesce(p_note, '')), ''), v_activity.title),
+      v_activity.id
+    ) on conflict (study_plan_activity_id) where study_plan_activity_id is not null
+    do update set
+      log_date = excluded.log_date,
+      category = excluded.category,
+      minutes = excluded.minutes,
+      note = excluded.note;
   end if;
 end;
 $$;

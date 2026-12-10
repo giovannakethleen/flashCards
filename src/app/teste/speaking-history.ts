@@ -17,8 +17,19 @@ import {
 export class SpeakingHistoryComponent implements OnInit {
   sessions: SpeakingHistoryEntry[] = [];
   expandedSessionId = '';
+  readonly pageSize = 10;
+  currentPage = 1;
   loading = true;
   errorMessage = '';
+
+  get totalPages() {
+    return Math.max(1, Math.ceil(this.sessions.length / this.pageSize));
+  }
+
+  get paginatedSessions() {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.sessions.slice(start, start + this.pageSize);
+  }
 
   get comparison() {
     const completed = this.sessions.filter((session) => session.evaluation).slice(0, 2);
@@ -63,6 +74,12 @@ export class SpeakingHistoryComponent implements OnInit {
     this.expandedSessionId = this.expandedSessionId === sessionId ? '' : sessionId;
   }
 
+  changePage(page: number) {
+    if (page < 1 || page > this.totalPages || page === this.currentPage) return;
+    this.currentPage = page;
+    this.expandedSessionId = '';
+  }
+
   durationLabel(session: SpeakingHistoryEntry) {
     let minutes = session.minutes;
     if (minutes === null && session.finished_at) {
@@ -78,5 +95,36 @@ export class SpeakingHistoryComponent implements OnInit {
 
   messageCountLabel(count: number) {
     return count === 1 ? '1 mensagem' : `${count} mensagens`;
+  }
+
+  sessionTitle(session: SpeakingHistoryEntry) {
+    const storedTopic = session.topic?.trim();
+    if (storedTopic && storedTopic !== 'Avaliação e conversação em inglês') return storedTopic;
+
+    // Older sessions have a generic topic saved at creation time. Use a
+    // substantial student message as a useful, local title without another AI call.
+    const subject = session.messages
+      .filter((message) => message.role === 'user')
+      .map((message) => message.content.trim().replace(/\s+/g, ' '))
+      .filter((content) => content.length >= 18)
+      .sort((a, b) => b.length - a.length)[0];
+    if (!subject) return 'Prática de inglês';
+
+    const normalized = subject.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const topics: Array<[RegExp, string]> = [
+      [/\b(book|books|read|reading|novel|novels|author|authors)\b/, 'Livros e leitura'],
+      [/\b(movie|movies|film|films|series|show|shows|youtube|netflix)\b/, 'Filmes e séries'],
+      [/\b(monday|tuesday|wednesday|thursday|friday|weekend|routine|day|days)\b/, 'Rotina e dias da semana'],
+      [/\b(work|job|career|office|study|studying|school|college)\b/, 'Trabalho e estudos'],
+      [/\b(travel|trip|flight|airport|vacation|holiday)\b/, 'Viagens'],
+      [/\b(food|cook|cooking|recipe|restaurant|eat|eating)\b/, 'Comida e culinária'],
+      [/\b(family|mother|father|sister|brother|friend|friends)\b/, 'Família e amigos'],
+      [/\b(music|song|songs|sing|singer|concert)\b/, 'Música'],
+      [/\b(game|games|gaming|play|playing|videogame)\b/, 'Jogos'],
+    ];
+    const topic = topics.find(([pattern]) => pattern.test(normalized))?.[1];
+    if (topic) return topic;
+
+    return subject.length > 48 ? `${subject.slice(0, 45).trimEnd()}…` : subject;
   }
 }

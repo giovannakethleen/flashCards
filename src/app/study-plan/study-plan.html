@@ -26,8 +26,8 @@
           <div><span>Nível atual</span><strong>{{ currentCourseLevel === null ? 'Sem dados' : 'Nível ' + currentCourseLevel }}</strong></div>
           <div class="course-strip-progress"><span>Progresso · {{ completedCourseLessons }} / 120 lições</span><div class="progress-track"><i [style.width.%]="courseProgressPercent"></i></div></div>
           <div class="next-course-lesson"><span>{{ courseProgressSummary.isComplete ? 'Meta de lições' : 'Próxima lição' }}</span><strong>{{ nextCourseLesson ? courseLessonName(nextCourseLesson) : courseProgressSummary.isComplete ? 'Meta concluída · próximo marco: nível 7 (B1)' : 'Meta não disponível' }}</strong></div>
-          @if (nextCourseLesson) { <button type="button" class="secondary-button" (click)="completeCourseLesson(nextCourseLesson)">Concluir</button> }
-          <button type="button" class="secondary-button" (click)="courseExpanded = !courseExpanded">{{ courseExpanded ? 'Ocultar curso' : 'Ver curso' }}</button>
+          @if (nextCourseLesson) { <button type="button" class="course-strip-action course-strip-primary" (click)="completeCourseLesson(nextCourseLesson)">Concluir</button> }
+          <button type="button" class="course-strip-action" (click)="courseExpanded = !courseExpanded">{{ courseExpanded ? 'Ocultar curso' : 'Ver curso' }}</button>
         }
       </section>
       @if (courseProgressError) {
@@ -44,55 +44,70 @@
       }
       @if (courseExpanded) { <app-my-course (lessonChanged)="onCourseLessonChanged()" /> }
 
-      <section class="weekly-template" id="weekly-plan" aria-label="Planejamento semanal">
-        <header class="weekly-template-heading">
+      <section class="quick-log" aria-labelledby="quick-log-heading">
+        <div class="quick-log-heading">
           <div>
-            <h2>Rotina semanal · {{ weeklyTemplateHours }} h planejadas</h2>
-            <p>Pré-visualize a substituição de todas as tarefas futuras desta rotina até a viagem. Tarefas manuais e concluídas ficam preservadas.</p>
-            <p>Metas: {{ weeklyGoalLabel }} h/semana · {{ courseGoal?.weekly_lesson_goal ?? '—' }} lições EF · {{ courseGoal?.weekly_conversation_goal ?? '—' }} conversas.</p>
-            <button type="button" class="text-button" (click)="openSettings()">Alterar data da viagem e metas em Configurações</button>
+            <h2 id="quick-log-heading">Marcar o que estudei</h2>
+            <p>Registre suas atividades deste dia em poucos toques. O tempo também atualiza seu progresso.</p>
           </div>
-          <button type="button" class="secondary-button" [attr.aria-expanded]="weeklyTemplateOpen" (click)="weeklyTemplateOpen = !weeklyTemplateOpen">{{ weeklyTemplateOpen ? 'Recolher' : 'Ver rotina' }}</button>
-        </header>
-        @if (weeklyTemplateOpen) {
-          <div class="weekly-template-content">
-            @for (rule of weeklyTemplate; track $index) {
-              <div class="template-rule">
-                <select [(ngModel)]="rule.activity_type" [ngModelOptions]="{standalone:true}" aria-label="Tipo de atividade">
-                  @for (type of activityTypes; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
-                </select>
-                <label>Duração <input type="number" min="1" max="1440" [(ngModel)]="rule.duration_minutes" [ngModelOptions]="{standalone:true}"> min</label>
-                <div class="template-weekdays">@for (day of [1,2,3,4,5,6,0]; track day) { <button type="button" [class.active]="rule.days.includes(day)" (click)="toggleTemplateDay(rule, day)">{{ weekdayNames[day] }}</button> }</div>
-                <button type="button" class="text-button" (click)="weeklyTemplate.splice($index,1)" aria-label="Remover atividade">Remover</button>
-              </div>
+          <label class="quick-log-duration">
+            Dia
+            <input type="date" [ngModel]="selectedDate" (ngModelChange)="selectDate($event)" [ngModelOptions]="{standalone:true}" [max]="courseProgress.today()" aria-label="Dia do registro">
+          </label>
+          @if (canQuickLogSelectedDate) {
+            <label class="quick-log-duration">
+              Tempo (min)
+              <span class="quick-log-stepper">
+                <button type="button" aria-label="Diminuir tempo em 5 minutos" (click)="adjustQuickLogMinutes(-5)">−</button>
+                <input type="number" min="1" max="1440" step="5" [(ngModel)]="quickLogMinutes" [ngModelOptions]="{standalone:true}" aria-label="Tempo de estudo em minutos">
+                <button type="button" aria-label="Aumentar tempo em 5 minutos" (click)="adjustQuickLogMinutes(5)">+</button>
+              </span>
+            </label>
+          }
+        </div>
+        @if (canQuickLogSelectedDate) {
+          <label class="quick-log-lesson">
+            Unidade ou lição
+            <select [(ngModel)]="quickLessonId" [ngModelOptions]="{standalone:true}" [disabled]="!quickLessons.length">
+              @if (!quickLessons.length) { <option value="">Nenhuma lição pendente</option> }
+              @for (lesson of quickLessons; track lesson.id) {
+                <option [value]="lesson.id">{{ courseLessonName(lesson) }}</option>
+              }
+            </select>
+          </label>
+          <div class="quick-log-actions">
+            <button
+              type="button"
+              class="quick-log-option"
+              [class.done]="isQuickActivityCompleted('study_lesson')"
+              [attr.aria-pressed]="isQuickActivityCompleted('study_lesson')"
+              [disabled]="saving || !quickLessons.length || isQuickActivityCompleted('study_lesson')"
+              (click)="logQuickActivity('study_lesson')"
+            >
+              <span class="quick-log-check">{{ isQuickActivityCompleted('study_lesson') ? '✓' : '+' }}</span>
+              <span>{{ isQuickActivityCompleted('study_lesson') ? 'Unidade registrada' : 'Marcar unidade' }}</span>
+            </button>
+            @for (type of quickActivityTypes; track type.value) {
+              <button
+                type="button"
+                class="quick-log-option"
+                [class.done]="isQuickActivityCompleted(type.value)"
+                [attr.aria-pressed]="isQuickActivityCompleted(type.value)"
+                [disabled]="saving || isQuickActivityCompleted(type.value)"
+                (click)="logQuickActivity(type.value)"
+              >
+                <span class="quick-log-check">{{ isQuickActivityCompleted(type.value) ? '✓' : '+' }}</span>
+                <span>{{ isQuickActivityCompleted(type.value) ? 'Registrado' : type.label }}</span>
+              </button>
             }
-            <button type="button" class="secondary-button" (click)="weeklyTemplate.push({activity_type:'watch_video',duration_minutes:30,days:[1,3,5]})">Adicionar item semanal</button>
-            @if (routineWarnings.length) {
-              <div class="notice warning" role="status">
-                <strong>Esta rotina não comporta o ritmo definido:</strong>
-                <ul>@for (warning of routineWarnings; track warning) { <li>{{ warning }}</li> }</ul>
-                <span>Atualize as metas ou a distribuição em Configurações e na rotina semanal.</span>
-              </div>
-            }
-            <button type="button" class="primary-button" (click)="previewWeeklyTemplate()" [disabled]="templateSaving || courseLoading">{{ templateSaving ? 'Preparando prévia...' : 'Pré-visualizar substituição' }}</button>
-            @if (replacementPreview; as preview) {
-              <div class="notice replacement-preview" role="dialog" aria-labelledby="replacement-title" aria-modal="false">
-                <h3 id="replacement-title">Confirme a substituição da rotina</h3>
-                <p>Período: {{ formatDateLabel(preview.startDate) }} até {{ formatDateLabel(preview.endDate) }}.</p>
-                <ul>
-                  <li>{{ preview.pendingCount }} atividade(s) futura(s) não concluída(s) da rotina serão substituída(s).</li>
-                  <li>{{ preview.completedCount }} atividade(s) concluída(s) da rotina serão preservada(s).</li>
-                  <li>{{ preview.newCount }} nova(s) atividade(s) serão criada(s) até a viagem.</li>
-                  <li>Tarefas manuais e histórico anterior ao período não serão alterados.</li>
-                </ul>
-                <div class="preview-actions">
-                  <button type="button" class="primary-button" (click)="confirmReplaceWeeklyTemplate()" [disabled]="templateSaving">{{ templateSaving ? 'Salvando...' : 'Confirmar substituição' }}</button>
-                  <button type="button" class="secondary-button" (click)="cancelReplacementPreview()" [disabled]="templateSaving">Cancelar</button>
-                </div>
-              </div>
-            }
-            @if (templateMessage) { <p role="status">{{ templateMessage }}</p> }
           </div>
+        } @else {
+          <p class="quick-log-hint">Não é possível registrar atividades em datas futuras. Escolha hoje ou um dia anterior.</p>
+        }
+        @if (quickLoggingType) { <p class="quick-log-hint" role="status">Registrando atividade...</p> }
+        @if (quickLogMessage) { <p class="quick-log-success" role="status">{{ quickLogMessage }}</p> }
+        @if (quickLogError) {
+          <div class="notice error quick-log-notice" role="alert"><span>{{ quickLogError }}</span></div>
         }
       </section>
 
@@ -310,7 +325,6 @@
             <p class="eyebrow">AGENDA DO DIA</p>
             <h2 id="selected-day-heading">{{ formatDateLabel(selectedDate) }}</h2>
           </div>
-          <a class="text-button" href="#weekly-plan">Planejar a semana</a>
         </div>
 
         <section class="day-history" aria-label="Atividade realizada neste dia">
@@ -334,6 +348,19 @@
           ></textarea>
           <span class="note-save-status" role="status">{{ dayNoteStatus }}</span>
         </section>
+
+        @if (activityPendingDelete; as activity) {
+          <div class="notice error delete-confirmation" role="group" aria-labelledby="delete-confirmation-title">
+            <div>
+              <strong id="delete-confirmation-title">Excluir esta atividade?</strong>
+              <p>“{{ activity.title }}” será removida do calendário e do progresso.</p>
+            </div>
+            <div class="delete-confirmation-actions">
+              <button type="button" (click)="confirmDeleteActivity()" [disabled]="saving">{{ saving ? 'Excluindo...' : 'Excluir' }}</button>
+              <button type="button" (click)="cancelDeleteActivity()" [disabled]="saving">Cancelar</button>
+            </div>
+          </div>
+        }
 
         @if (reviewsOn(selectedDate).length) {
           <article class="review-card">
@@ -403,14 +430,19 @@
                   >
                     Gerar flashcards com IA
                   </button>}
-                  <div class="activity-menu-wrap"><button type="button" class="activity-menu-button" [attr.aria-expanded]="openActionMenuId === activity.id" aria-label="Mais opções" (click)="openActionMenuId = openActionMenuId === activity.id ? '' : activity.id">⋯</button><div class="activity-menu" [hidden]="openActionMenuId !== activity.id"><button type="button" (click)="editActivity(activity); openActionMenuId = ''">Editar</button><button
-                    type="button"
-                    class="text-button delete-button"
-                    (click)="deleteActivity(activity)"
-                    [disabled]="saving"
-                  >
-                    <span aria-hidden="true">🗑</span> Excluir
-                  </button></div></div>
+                  @if (activity.status === 'completed') {
+                    <button type="button" class="text-button" (click)="editActivity(activity)">Editar tempo</button>
+                    <button type="button" class="text-button delete-button" (click)="requestDeleteActivity(activity)" [disabled]="saving">Excluir</button>
+                  } @else {
+                    <div class="activity-menu-wrap"><button type="button" class="activity-menu-button" [attr.aria-expanded]="openActionMenuId === activity.id" aria-label="Mais opções" (click)="openActionMenuId = openActionMenuId === activity.id ? '' : activity.id">⋯</button><div class="activity-menu" [hidden]="openActionMenuId !== activity.id"><button type="button" (click)="editActivity(activity); openActionMenuId = ''">Editar</button><button
+                      type="button"
+                      class="text-button delete-button"
+                      (click)="requestDeleteActivity(activity)"
+                      [disabled]="saving"
+                    >
+                      <span aria-hidden="true">🗑</span> Excluir
+                    </button></div></div>
+                  }
                 </div>
               </article>
             }
@@ -418,8 +450,8 @@
         } @else if (!reviewsOn(selectedDate).length) {
           <div class="empty-state" [class.compact]="formOpen">
             <span aria-hidden="true">✦</span>
-            <strong>{{ formOpen ? 'Vamos planejar sua primeira atividade' : 'Nenhuma atividade planejada' }}</strong>
-            @if (!formOpen) { <p>Use o planejamento semanal acima para adicionar sua rotina.</p> }
+            <strong>{{ formOpen ? 'Vamos editar sua atividade' : 'Nenhuma atividade registrada' }}</strong>
+            @if (!formOpen) { <p>Use o registro rápido acima para adicionar uma atividade.</p> }
           </div>
         }
 
@@ -461,7 +493,7 @@
             <div class="form-row">
               <label>
                 Tipo
-                <select name="activity_type" [(ngModel)]="form.activity_type" required>
+                <select name="activity_type" [(ngModel)]="form.activity_type" [disabled]="editingCompletedActivity" required>
                   @for (type of activityTypes; track type.value) {
                     <option [value]="type.value">{{ type.label }}</option>
                   }
@@ -472,6 +504,12 @@
                 <input type="date" name="starts_on" [(ngModel)]="form.starts_on" required />
               </label>
             </div>
+            @if (editingCompletedActivity) {
+              <label>
+                Tempo estudado em minutos <span class="optional">(opcional)</span>
+                <input type="number" name="actual_duration_minutes" [(ngModel)]="form.actual_duration_minutes" min="1" max="1440" />
+              </label>
+            }
             @if (form.activity_type === 'study_lesson') {
               <label>Lição do curso
                 <select name="course_lesson_id" [(ngModel)]="form.course_lesson_id" (ngModelChange)="selectCourseLesson($event)" required>
@@ -497,10 +535,12 @@
                   Unidade ou lição <span class="optional">(opcional)</span>
                   <input type="text" name="lesson_reference" [(ngModel)]="form.lesson_reference" maxlength="160" placeholder="Ex.: Unidade 3, lição 2" />
                 </label>
+                @if (!editingCompletedActivity) {
                 <label>
                   Duração real em minutos <span class="optional">(opcional)</span>
                   <input type="number" name="actual_duration_minutes" [(ngModel)]="form.actual_duration_minutes" min="1" max="1440" placeholder="Registrar depois" />
                 </label>
+                }
                 <label>
                   Plano <span class="optional">(opcional)</span>
                   <input type="text" name="plan_name" [(ngModel)]="form.plan_name" maxlength="120" placeholder="Ex.: Rotina semanal" />

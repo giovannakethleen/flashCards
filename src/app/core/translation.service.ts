@@ -55,6 +55,9 @@ export class TranslationService {
             'A tradução automática está indisponível ou não foi configurada. Você ainda pode escrever a tradução manualmente.',
           );
         }
+        if (error.context.status === 429) {
+          throw new Error('Limite diário de traduções atingido. Tente novamente após 24 horas.');
+        }
         if (detail) throw new Error(`Falha na tradução: ${detail}`);
       }
       throw new Error('Não foi possível traduzir a frase. Tente novamente mais tarde.');
