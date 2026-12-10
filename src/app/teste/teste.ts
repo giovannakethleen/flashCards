@@ -37,10 +37,20 @@ export class TesteComponent implements OnInit {
   private recognition: { stop: () => void } | null = null;
   private sessionId = '';
   private sessionStartedAt = 0;
+  private pausedDraft: {
+    sessionId: string;
+    sessionStartedAt: number;
+    messages: TutorMessage[];
+    draft: string;
+  } | null = null;
   private readonly draftStorageKey = 'speaking-session-draft-v1';
 
   get hasActiveSession() {
     return Boolean(this.sessionId);
+  }
+
+  get hasPausedDraft() {
+    return this.pausedDraft !== null;
   }
 
   constructor(
@@ -61,15 +71,19 @@ export class TesteComponent implements OnInit {
     try {
       const saved = JSON.parse(localStorage.getItem(this.draftStorageKey) ?? 'null');
       if (saved?.sessionId && Array.isArray(saved.messages) && saved.messages.length) {
-        this.sessionId = saved.sessionId;
-        this.sessionStartedAt = Number(saved.sessionStartedAt) || Date.now();
-        this.messages = saved.messages.filter((message: unknown) =>
+        const messages = saved.messages.filter((message: unknown) =>
           !!message && typeof message === 'object' &&
           ['user', 'assistant'].includes((message as TutorMessage).role) &&
           typeof (message as TutorMessage).text === 'string',
         );
-        this.draft = typeof saved.draft === 'string' ? saved.draft : '';
-        this.started = this.messages.length > 0;
+        if (messages.length) {
+          this.pausedDraft = {
+            sessionId: saved.sessionId,
+            sessionStartedAt: Number(saved.sessionStartedAt) || Date.now(),
+            messages,
+            draft: typeof saved.draft === 'string' ? saved.draft : '',
+          };
+        }
         this.changeDetector.markForCheck();
       }
     } catch {
@@ -135,6 +149,7 @@ export class TesteComponent implements OnInit {
       ]);
       const session = await this.history.createSession(this.sessionFocus);
       this.recordTelemetry('session_start', performance.now() - startedAt, true);
+      this.pausedDraft = null;
       this.sessionId = session.id;
       this.sessionStartedAt = session.startedAt;
       this.messages.push({ role: 'assistant', text: result.reply });
@@ -260,6 +275,7 @@ export class TesteComponent implements OnInit {
     this.messages = [];
     this.sessionId = '';
     this.sessionStartedAt = 0;
+    this.pausedDraft = null;
     this.started = false;
     this.sessionFinished = false;
     this.retryingEvaluation = false;
@@ -274,7 +290,34 @@ export class TesteComponent implements OnInit {
     this.recognition = null;
     this.listening = false;
     this.saveDraft();
-    await this.router.navigate(['/speaking/history']);
+    this.pausedDraft = {
+      sessionId: this.sessionId,
+      sessionStartedAt: this.sessionStartedAt,
+      messages: [...this.messages],
+      draft: this.draft,
+    };
+    this.sessionId = '';
+    this.sessionStartedAt = 0;
+    this.messages = [];
+    this.draft = '';
+    this.started = false;
+    this.errorMessage = '';
+    this.historyWarning = '';
+    this.changeDetector.markForCheck();
+  }
+
+  resumePausedSession() {
+    if (!this.pausedDraft) return;
+    this.sessionId = this.pausedDraft.sessionId;
+    this.sessionStartedAt = this.pausedDraft.sessionStartedAt;
+    this.messages = [...this.pausedDraft.messages];
+    this.draft = this.pausedDraft.draft;
+    this.pausedDraft = null;
+    this.started = true;
+    this.sessionFinished = false;
+    this.saveDraft();
+    this.scrollConversationToBottom();
+    this.changeDetector.markForCheck();
   }
 
   async retryHistorySave() {

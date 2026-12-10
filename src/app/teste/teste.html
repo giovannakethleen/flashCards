@@ -28,6 +28,12 @@
           @for (focus of practiceFocuses; track focus) { <option [value]="focus">{{ focus }}</option> }
         </select>
       </label>
+      @if (hasPausedDraft) {
+        <div class="paused-session">
+          <span>Você tem uma sessão pausada salva neste navegador.</span>
+          <button class="secondary-button" type="button" (click)="resumePausedSession()">Retomar sessão</button>
+        </div>
+      }
       <ul>
         <li>Uma meta clara e conversa adaptada ao seu inglês</li>
         <li>Correções breves com chance de reformular a resposta</li>
