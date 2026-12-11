@@ -38,6 +38,7 @@ button:focus-visible, .history-link:focus-visible { outline: 2px solid #38bdf8; 
 .conversation-topline { display: flex; align-items: center; gap: .55rem; padding: 1rem 1.25rem; border-bottom: 1px solid rgba(148,163,184,.12); color: #a9b8ca; font-size: .8rem; font-weight: 650; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px #34d39977; }
 .message-count { margin-left: auto; color: #708198; font-weight: 500; }
+.session-goal { margin-left: auto; color: #7dd3fc; font-weight: 600; }
 .conversation { display: flex; min-height: 300px; max-height: min(55vh, 560px); flex-direction: column; gap: 1rem; overflow: auto; overscroll-behavior: contain; scrollbar-color: #42536a transparent; scrollbar-width: thin; padding: 1.25rem; }
 .conversation::-webkit-scrollbar { width: 7px; }
 .conversation::-webkit-scrollbar-track { background: transparent; }

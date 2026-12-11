@@ -27,6 +27,14 @@ export class TesteComponent implements OnInit {
   errorMessage = '';
   historyWarning = '';
   sessionFocus = 'Conversa livre';
+  sessionGoal = 'Responder com frases completas';
+  readonly practiceGoals = [
+    'Responder com frases completas',
+    'Usar o passado para contar uma história',
+    'Usar cinco expressões novas do dia a dia',
+    'Fazer perguntas de acompanhamento',
+    'Explicar uma opinião com dois motivos',
+  ];
   readonly practiceFocuses = [
     'Conversa livre', 'Rotina e hábitos', 'Trabalho e estudos', 'Viagens',
     'Contar uma história no passado', 'Expressões do dia a dia',
@@ -42,6 +50,7 @@ export class TesteComponent implements OnInit {
     sessionStartedAt: number;
     messages: TutorMessage[];
     draft: string;
+    sessionGoal: string;
   } | null = null;
   private readonly draftStorageKey = 'speaking-session-draft-v1';
 
@@ -82,6 +91,7 @@ export class TesteComponent implements OnInit {
             sessionStartedAt: Number(saved.sessionStartedAt) || Date.now(),
             messages,
             draft: typeof saved.draft === 'string' ? saved.draft : '',
+            sessionGoal: this.validGoal(saved.sessionGoal) ? saved.sessionGoal : this.sessionGoal,
           };
         }
         this.changeDetector.markForCheck();
@@ -101,6 +111,9 @@ export class TesteComponent implements OnInit {
       this.messages = session.messages.map((message) => ({ role: message.role, text: message.content }));
       try {
         const savedDraft = JSON.parse(localStorage.getItem(this.draftStorageKey) ?? 'null');
+        if (savedDraft?.sessionId === session.id && this.validGoal(savedDraft.sessionGoal)) {
+          this.sessionGoal = savedDraft.sessionGoal;
+        }
         if (savedDraft?.sessionId === session.id && typeof savedDraft.draft === 'string') {
           this.draft = savedDraft.draft;
         }
@@ -144,7 +157,7 @@ export class TesteComponent implements OnInit {
       const result = await this.tutor.respond([
         {
           role: 'user',
-          text: `Comece uma prática de speaking com foco em: ${this.sessionFocus}. Apresente-se brevemente em português, explique esse foco e faça a primeira pergunta em inglês, adequada ao meu nível. Faça apenas uma pergunta.${pastContext}`,
+          text: `Comece uma prática de speaking com foco em: ${this.sessionFocus}. Meta pequena desta sessão: ${this.sessionGoal}. Apresente-se brevemente em português, explique o foco e a meta em uma frase, e faça a primeira pergunta em inglês, adequada ao meu nível e que me ajude a praticar a meta. Faça apenas uma pergunta.${pastContext}`,
         },
       ]);
       const session = await this.history.createSession(this.sessionFocus);
@@ -198,7 +211,10 @@ export class TesteComponent implements OnInit {
     this.errorMessage = '';
     const started = performance.now();
     try {
-      const evaluation = await this.tutor.evaluate(this.messages.slice(-40));
+      const evaluation = await this.tutor.evaluate(
+        this.messages.slice(-40),
+        `Meta da sessão: ${this.sessionGoal}. Diga brevemente se houve oportunidade de praticá-la e cite uma evidência concreta da transcrição quando possível. Inclua uma próxima ação pequena e prática.`,
+      );
       const report = this.formatEvaluation(evaluation);
       await this.history.finishSession(this.sessionId, this.sessionStartedAt, evaluation);
       this.recordTelemetry(this.retryAttempt ? 'evaluation_retry' : 'evaluation', performance.now() - started, true);
@@ -295,6 +311,7 @@ export class TesteComponent implements OnInit {
       sessionStartedAt: this.sessionStartedAt,
       messages: [...this.messages],
       draft: this.draft,
+      sessionGoal: this.sessionGoal,
     };
     this.sessionId = '';
     this.sessionStartedAt = 0;
@@ -392,6 +409,7 @@ export class TesteComponent implements OnInit {
         sessionStartedAt: this.sessionStartedAt,
         messages: this.messages,
         draft: this.draft,
+        sessionGoal: this.sessionGoal,
       }));
     } catch { /* Session transcript remains available in Supabase. */ }
   }
@@ -431,6 +449,10 @@ export class TesteComponent implements OnInit {
 
   private errorText(error: unknown) {
     return error instanceof Error ? error.message : 'Não foi possível continuar a aula agora.';
+  }
+
+  private validGoal(value: unknown): value is string {
+    return typeof value === 'string' && this.practiceGoals.includes(value);
   }
 
 }

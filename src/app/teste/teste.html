@@ -28,6 +28,11 @@
           @for (focus of practiceFocuses; track focus) { <option [value]="focus">{{ focus }}</option> }
         </select>
       </label>
+      <label class="focus-picker">Meta pequena desta sessão
+        <select name="sessionGoal" [(ngModel)]="sessionGoal">
+          @for (goal of practiceGoals; track goal) { <option [value]="goal">{{ goal }}</option> }
+        </select>
+      </label>
       @if (hasPausedDraft) {
         <div class="paused-session">
           <span>Você tem uma sessão pausada salva neste navegador.</span>
@@ -49,6 +54,7 @@
       <div class="conversation-topline">
         <span class="status-dot"></span>
         <span>Prática guiada</span>
+        <span class="session-goal">Meta: {{ sessionGoal }}</span>
         <span class="message-count">{{ messages.length }} mensagens</span>
       </div>
 

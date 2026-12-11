@@ -63,7 +63,7 @@ export class TutorService {
     };
   }
 
-  async evaluate(messages: TutorMessage[]): Promise<SpeakingEvaluation> {
+  async evaluate(messages: TutorMessage[], sessionGoal = ''): Promise<SpeakingEvaluation> {
     const parsedExisting = [...messages].reverse()
       .filter((message) => message.role === 'assistant')
       .map((message) => this.parseEvaluation(message.text))
@@ -77,7 +77,7 @@ export class TutorService {
     const { data, error } = await client.functions.invoke('generate-flashcards', {
       body: {
         action: 'evaluate',
-        summary: `${this.boundedHistory(messages)}\n\nAvalie somente esta conversa escrita. Use exemplos curtos e literais das respostas da estudante para justificar as notas. Trate fluência como organização textual e compreensão como adequação da resposta à pergunta, ambas estimativas limitadas pela transcrição. Não afirme que avaliou fala, pronúncia, ritmo ou pausas. Sugira até três prioridades práticas para a próxima sessão.`,
+        summary: `${this.boundedHistory(messages)}\n\nAvalie somente esta conversa escrita. Use exemplos curtos e literais das respostas da estudante para justificar as notas. Trate fluência como organização textual e compreensão como adequação da resposta à pergunta, ambas estimativas limitadas pela transcrição. Não afirme que avaliou fala, pronúncia, ritmo ou pausas. ${sessionGoal ? `Considere também esta meta escolhida para a sessão: ${sessionGoal}. Diga brevemente se houve oportunidade de praticá-la e cite uma evidência concreta quando possível.` : ''} Sugira até três prioridades práticas para a próxima sessão, incluindo uma próxima ação pequena e prática.`,
       },
     });
     if (error) {
@@ -186,8 +186,8 @@ export class TutorService {
       return null;
     }
 
-    const cefrMatch = clean.match(/n[ií]vel\s+CEFR[^:]*:\s*([ABC][12])/i);
-    const cefrLevel = cefrMatch?.[1]?.toUpperCase() as SpeakingEvaluation['cefrLevel'] | undefined;
+    const cefrMatch = clean.match(/(?:estimated\s+)?CEFR(?:\s+level)?(?:\s*\([^)]*\))?\s*[:=\-]?\s*([ABC][12])|n[ií]vel(?:\s+CEFR)?\s*[:=\-]?\s*([ABC][12])/i);
+    const cefrLevel = (cefrMatch?.[1] ?? cefrMatch?.[2])?.toUpperCase() as SpeakingEvaluation['cefrLevel'] | undefined;
     const prioritiesStart = clean.search(/prioridades?|priorities/i);
     const notesStart = clean.search(/(?:notas\s*\(\s*0\s*a\s*10\s*\)|scores\s*\(\s*0\s*(?:a|-|to)\s*10\s*\))/i);
     const prioritiesText = prioritiesStart >= 0

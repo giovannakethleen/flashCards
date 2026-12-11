@@ -49,9 +49,9 @@
             <span class="session-calendar" aria-hidden="true">◷</span>
             <span class="session-title">
               <strong>{{ sessionTitle(session) }}</strong>
-              <small>{{ session.started_at | date:'d MMM y, HH:mm':'America/Sao_Paulo' }} · {{ durationLabel(session) }} · Professor IA</small>
+              <small>{{ session.started_at | date:'d MMM y, HH:mm':'America/Sao_Paulo' }} · Professor IA</small>
             </span>
-            <span class="level-badge" [class.no-level]="!session.cefr_level">{{ session.cefr_level || (session.evaluation ? 'Avaliada' : 'Não finalizada') }}</span>
+            <span class="level-badge" [class.no-level]="!session.cefr_level">{{ session.cefr_level || (session.evaluation ? 'Nível não estimado' : 'Não finalizada') }}</span>
             <span class="toggle-icon" aria-hidden="true">{{ expandedSessionId === session.id ? '−' : '+' }}</span>
           </button>
 

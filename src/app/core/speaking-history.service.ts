@@ -69,8 +69,8 @@ function normalizeCefrLevel(value: unknown): SpeakingEvaluation['cefrLevel'] {
 }
 
 function inferCefrLevel(summary: string): SpeakingEvaluation['cefrLevel'] {
-  const match = summary.match(/(?:estimated\s+cefr(?:\s+level)?|cefr(?:\s+level)?|n[ií]vel(?:\s+cefr)?)\s*[:=]?\s*([ABC][12])\b/i);
-  return normalizeCefrLevel(match?.[1]);
+  const match = summary.match(/(?:estimated\s+)?cefr(?:\s+level)?(?:\s*\([^)]*\))?\s*[:=\-]?\s*([ABC][12])\b|n[ií]vel(?:\s+cefr)?\s*[:=\-]?\s*([ABC][12])\b/i);
+  return normalizeCefrLevel(match?.[1] ?? match?.[2]);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -248,7 +248,13 @@ export class SpeakingHistoryService {
       if (isMissingTable(error)) throw new Error('O histórico ainda não está configurado. Execute supabase/speaking-history.sql no SQL Editor do Supabase.');
       throw new Error(error.message || 'Não foi possível recuperar as avaliações anteriores.');
     }
-    return (data ?? []).map((row) => row.evaluation as SpeakingEvaluation).reverse();
+    return (data ?? []).map((row) => {
+      const evaluation = row.evaluation as SpeakingEvaluation;
+      return {
+        ...evaluation,
+        cefrLevel: normalizeCefrLevel(evaluation.cefrLevel) ?? inferCefrLevel(evaluation.summary),
+      };
+    }).reverse();
   }
 
   async completedSessionCount(): Promise<number> {
